@@ -11,5 +11,5 @@ try{
   const e=createReviewEngine(),results=[];try{for(const fen of fens)results.push(await e.evaluate(fen));}finally{e.destroy()};return results;
  });
  assert.equal(result.length,24);assert.ok(result.every(x=>Number.isFinite(x.cp)&&Number.isFinite(x.win)&&x.win>=0&&x.win<=100));
- console.log('✓ real Stockfish Worker evaluated 24 consecutive positions');await page.close();
+ console.log('✓ real local Rafflesia Worker evaluated 24 consecutive positions');await page.close();
 }finally{await browser.close()}

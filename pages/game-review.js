@@ -40,7 +40,7 @@ export function createGameReview({document,frame,host,onSelect,createEngine=crea
   if(done && !game.graphReady){game.graphReady=true;graph.setData(game.moves,game.positions)}
   graph.setIndex(index);panel.replaceChildren();
   const title=document.createElement('div');title.className='review-title';title.textContent=game.error?'Анализ недоступен':done?'Анализ партии':`Анализ ${completed}/${game.positions.length}`;panel.append(title);
-  const note=document.createElement('div');note.className='review-note';note.textContent=done?'Быстрая оценка Stockfish':game.retrying?'Перезапуск движка…':'Локальный анализ';note.title='Приблизительная оценка: ограниченное время анализа. Некоторые категории пока не определяются.';panel.append(note);
+  const note=document.createElement('div');note.className='review-note';note.textContent=done?'Быстрая локальная оценка':game.retrying?'Перезапуск движка…':'Локальный анализ';note.title='Приблизительная оценка: ограниченное время анализа. Некоторые категории пока не определяются.';panel.append(note);
   const accuracyLabel=document.createElement('div');accuracyLabel.className='review-accuracy-label';accuracyLabel.textContent='Точность';panel.append(accuracyLabel);
   const table=document.createElement('div');table.className='review-table';
   const names=typeof game.names==='function'?game.names():game.names;

@@ -4,7 +4,7 @@
 
 ## Browser compatibility checks
 
-Install Playwright's Chromium, Firefox and WebKit builds with `npx playwright install --with-deps chromium firefox webkit`. Start `npm run dev -- --port 4270`, then run `npm run test:cross-browser` in another terminal. Use `BROWSERS=firefox,webkit` to select engines; missing engines fail rather than being silently skipped. `BROWSER=webkit npm run test:particles-compat` exercises WebGL failure and context loss against the dev server. Supabase and the bot worker in the cross-browser smoke suite are mocked; `npm run test:bot` separately runs real Stockfish.
+Install Playwright's Chromium, Firefox and WebKit builds with `npx playwright install --with-deps chromium firefox webkit`. Start `npm run dev -- --port 4270`, then run `npm run test:cross-browser` in another terminal. Use `BROWSERS=firefox,webkit` to select engines; missing engines fail rather than being silently skipped. `BROWSER=webkit npm run test:particles-compat` exercises WebGL failure and context loss against the dev server. Supabase and the bot worker in the cross-browser smoke suite are mocked; `npm run test:bot` separately runs the real local Rafflesia worker.
 
 Playwright WebKit is an approximation, not Apple Safari on macOS/iOS. Chrome, Edge, Opera and Yandex Browser share Chromium's engine, but product-specific behavior still requires testing the actual browsers and devices.
 
@@ -167,22 +167,20 @@ described in `RANKING_STRUCTURE.md` and `rating/YAR_IMPLEMENTATION.md`. Online
 games are rated by database-side logic; the separate bot games described below
 are always unrated and their client-reported results are not authoritative.
 
-## Bot games (preview)
+## Bot games
 
-Signed-in players can visit `/bot` and choose levels 1–5 or Stockfish.
-Their figures progress from Pawn to King. All levels use Stockfish.js 17.1 with progressively higher UCI limits;
-the 1/6–6/6 scale is a UI convention, not a measured percentage of chess ability.
-The King uses the full single-threaded NNUE network with no skill limit and a
-2.5-second move budget. The other five use the lite engine and strength limits.
-The full network is approximately 75 MB and is downloaded lazily on its first
-move; WASM and Web Workers must be supported. Engine failures are shown with a
-retry action, never replaced silently with another algorithm.
+Signed-in players can start level 1, powered by the local algorithmic Rafflesia
+0.3.0 worker (29 KB before compression). Levels 2–6 remain visible but are
+unavailable, including via the keyboard or restored games. Old unfinished games
+on those levels are retained rather than launched or deleted. Bot games remain
+unrated. The engine runs locally and is not a calibrated human Elo rating.
 
-Stockfish.js is GPLv3; its exact source revision is
-https://github.com/nmrugg/stockfish.js/tree/602fd7e1a571a2be71f242942db90483731f2a1f
-and the license is served at `/stockfish/COPYING.txt`. `npm ci` installs the
-engine and the Vite plugin copies only the relevant worker and network files
-into the build; these generated binaries are not committed.
+The vendored engine is MIT licensed; its source is pinned to
+https://github.com/mcanzi/rafflesia/tree/398a4c0b4e0b582615f05f017f9475ea4091cc3d
+and its license is served at `/engines/rafflesia-LICENSE.txt`. The versioned
+worker URL is browser-cached. Stockfish's files and dependency are retained in
+the build, but neither games nor review start the Stockfish worker. Stockfish.js
+is GPLv3 and its license remains at `/stockfish/COPYING.txt`.
 
 `bot_games` stores client-generated, unrated snapshots. RLS permits each
 authenticated user to read and write only their own rows. The moves, outcomes,
@@ -192,4 +190,4 @@ or trigger rating calculations. Pending writes and the current game are cached
 per account locally and retried after network failures. Preview currently shares
 the production Supabase database, where the additive bot table has been applied.
 For browser checks, run `npm run build`, `npm run preview`, then `npm run test:bot`;
-Supabase is mocked, while the Stockfish worker actually runs in the browser.
+Supabase is mocked, while the local Rafflesia worker actually runs in the browser.

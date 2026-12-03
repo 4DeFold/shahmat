@@ -12,7 +12,7 @@
   <section class="board-area bot-stage" aria-label="Выбор бота и шахматная доска">
     <div class="bot-showcase" id="bot-showcase">
       <div class="orbit-slot" id="orbit-slot"><div class="orbit-stage" id="orbit-stage" aria-hidden="true"><div class="orbit-ring orbit-ring-outer"></div><div class="orbit-ring orbit-ring-inner"></div><div id="orbit-boards"></div><div class="glow-holder"><div class="bot-glow"></div></div><img class="hero-piece" id="hero-piece" src="/pieces/cburnett/wP.svg" alt=""></div></div>
-      <div class="bot-selector"><button id="bot-prev" class="bot-arrow" type="button" aria-label="Предыдущий бот">❮</button><div class="bot-title"><h1 id="bot-name">1 уровень</h1></div><button id="bot-next" class="bot-arrow" type="button" aria-label="Следующий бот">❯</button></div>
+      <div class="bot-selector"><button id="bot-prev" class="bot-arrow" type="button" aria-label="Предыдущий бот">❮</button><div class="bot-title"><h1 id="bot-name">1 уровень</h1><p id="bot-locked" class="bot-locked" role="status" hidden>🔒 Временно недоступен</p><p id="bot-suspended" class="bot-suspended" role="status" hidden>Незавершённая партия закрытого уровня сохранена.</p></div><button id="bot-next" class="bot-arrow" type="button" aria-label="Следующий бот">❯</button></div>
       <div id="bot-completed" class="bot-completed" hidden>Выполнено <span aria-hidden="true">✓</span></div>
       <button id="bot-play" class="bot-play" type="button"><span>Играть с ботом</span><span aria-hidden="true">↗</span></button>
     </div>
@@ -33,7 +33,7 @@
         <button class="cancel-search" id="return-button" type="button">К выбору бота</button>
       </div></div>
       <div class="moves bot-moves" id="moves" aria-hidden="true" inert><div class="bot-moves-inner"><div class="moves-header"><button id="toggle-moves" type="button" aria-expanded="true" aria-controls="history-content">ХОДЫ <span id="move-count">00</span> <span class="history-chevron" aria-hidden="true">▾</span></button></div><div id="history-content" class="history-content"><div class="history-inner"><div class="history-controls"><button id="history-first" type="button" aria-label="В начало">⏮</button><button id="history-prev" type="button" aria-label="Предыдущий ход">‹</button><button id="history-next" type="button" aria-label="Следующий ход">›</button><button id="history-last" type="button" aria-label="К текущей позиции">⏭</button></div><ol id="move-list" aria-label="История ходов"></ol></div></div></div></div>
-      <p class="bot-license">Движок: <a href="https://github.com/nmrugg/stockfish.js/tree/602fd7e1a571a2be71f242942db90483731f2a1f" target="_blank" rel="noopener noreferrer">Stockfish.js 17.1</a> · <a href="/stockfish/COPYING.txt" target="_blank" rel="noopener noreferrer">GPLv3</a></p>
+      <p class="bot-license">Движок: <a href="https://github.com/mcanzi/rafflesia" target="_blank" rel="noopener noreferrer">Rafflesia</a> · <a href="/engines/rafflesia-LICENSE.txt" target="_blank" rel="noopener noreferrer">MIT</a></p>
     </div>
   </aside>
 </main>

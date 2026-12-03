@@ -1,3 +1,4 @@
+import {createLocalEngine} from './local-engine.js';
 // Fast, approximate post-game review. Win expectation curve from Lichess:
 // https://lichess.org/page/accuracy (not a calibrated personal win probability).
 export const winExpectation = cp => 100 / (1 + Math.exp(-0.00368208 * Math.max(-4000,Math.min(4000,cp))));
@@ -22,31 +23,8 @@ export function summarizeReview(moves,positions) {
  for(const color of ['w','b']){const rows=samples[color];if(!rows.length)continue;const weighted=rows.reduce((s,x)=>s+x.accuracy*x.weight,0)/rows.reduce((s,x)=>s+x.weight,0);const harmonic=rows.some(x=>x.accuracy<=0)?0:rows.length/rows.reduce((s,x)=>s+1/x.accuracy,0);summary[color].accuracy=(weighted+harmonic)/2;}
  return summary;
 }
-// One lightweight single-threaded worker per visible review; bounded time and
-// nodes per position, never runs on a server or during an unfinished game.
-export function createReviewEngine({WorkerClass=globalThis.Worker,timeout=90000,searchTimeout=15000}={}) {
- if(!WorkerClass)throw Error('Движок недоступен');
- const worker=new WorkerClass('/stockfish/stockfish-17.1-lite-single-03e3232.js');
- let stopped=false,ready=false,pending=null,resolveReady,rejectReady;
- const initialized=new Promise((resolve,reject)=>{resolveReady=resolve;rejectReady=reject});initialized.catch(()=>{});
- const timer=setTimeout(()=>fail(Error('Движок не ответил')),timeout);
- function fail(error){if(stopped)return;stopped=true;clearTimeout(timer);worker.terminate();rejectReady(error);if(pending){clearTimeout(pending.timer);pending.reject(error);pending=null}}
- worker.onerror=()=>fail(Error('Движок недоступен'));
- worker.onmessageerror=()=>fail(Error('Ошибка связи с движком'));
- worker.onmessage=event=>{for(const line of String(event.data).split('\n')){
-  if(line.trim()==='uciok'){worker.postMessage('setoption name Threads value 1');worker.postMessage('setoption name Hash value 8');worker.postMessage('isready')}
-  else if(line.trim()==='readyok'&&!ready){ready=true;clearTimeout(timer);resolveReady()}
-  else if(pending&&/^info\s/.test(line)){
-   if(/\bmultipv\s+(?!1\b)\d+/.test(line)||/\b(?:upperbound|lowerbound)\b/.test(line))continue;
-   const m=line.match(/\bscore\s+(cp|mate)\s+(-?\d+)/),depth=line.match(/\bdepth\s+(\d+)/);if(!m)continue;
-   const d=Number(depth?.[1]||0);if(d<pending.depth)continue;pending.depth=d;const score=Number(m[2]);
-   pending.cp=(m[1]==='cp'?score:score>=0?4000:-4000)*pending.sign;
-  }else if(pending&&line.startsWith('bestmove ')){
-   const job=pending;pending=null;clearTimeout(job.timer);const best=line.trim().split(/\s+/)[1];
-   if(job.cp===null)job.reject(Error('Нет оценки позиции'));else job.resolve({win:winExpectation(job.cp),cp:job.cp,best:/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(best)?best:null});
-  }
- }};
- worker.postMessage('uci');
- return {async evaluate(fen){await initialized;if(stopped)throw Error('Движок остановлен');if(pending)throw Error('Движок занят');if(typeof fen!=='string'||/[\r\n]/.test(fen))throw Error('Некорректная позиция');
-  return new Promise((resolve,reject)=>{pending={resolve,reject,cp:null,depth:-1,sign:fen.split(' ')[1]==='b'?-1:1,timer:setTimeout(()=>fail(Error('Движок не ответил')),searchTimeout)};worker.postMessage(`position fen ${fen}`);worker.postMessage('go depth 12 nodes 18000 movetime 200')});},destroy(){fail(Error('Движок остановлен'))}};
+// Local, bounded analysis with the same small worker as bot play.
+export function createReviewEngine({WorkerClass=globalThis.Worker,searchTimeout=15000}={}) {
+ const engine=createLocalEngine({WorkerClass,searchTimeout});
+ return {async evaluate(fen){const {best,cp}=await engine.search(fen,{ms:200,depth:12});return {best,cp,win:winExpectation(cp)}},destroy(){engine.destroy()}};
 }

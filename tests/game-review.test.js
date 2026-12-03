@@ -11,13 +11,14 @@ test('accuracy uses loss of win expectation from the mover perspective',()=>{
  assert.equal(classifyMove(positions[0],positions[1],a),'best');assert.equal(classifyMove(positions[1],positions[2],b),'mistake');
  const summary=summarizeReview([a,b],positions);assert.ok(summary.w.accuracy>summary.b.accuracy);assert.equal(summary.b.counts.mistake,1);
 });
-test('UCI worker is bounded, handles side to move and cancellation',async()=>{
- class Worker {constructor(){Worker.last=this;this.messages=[]}postMessage(m){this.messages.push(m)}terminate(){this.terminated=true}emit(data){this.onmessage({data})}}
- const engine=createReviewEngine({WorkerClass:Worker,timeout:1000}),worker=Worker.last;worker.emit('uciok');worker.emit('readyok');
- const position=engine.evaluate(new Chess().fen());await Promise.resolve();assert.ok(worker.messages.includes('go depth 12 nodes 18000 movetime 200'));
- worker.emit('info depth 4 score cp 50 pv e2e4\nbestmove e2e4');const result=await position;assert.equal(result.best,'e2e4');assert.ok(result.win>50);
- const c=new Chess();c.move('e4');const black=engine.evaluate(c.fen());await Promise.resolve();worker.emit('info depth 4 score cp 50\nbestmove e7e5');assert.ok((await black).win<50);
- const pending=engine.evaluate(c.fen());await Promise.resolve();engine.destroy();await assert.rejects(pending,/остановлен/);assert.equal(worker.terminated,true);
+test('local worker evaluates white and black positions and cancels safely',async()=>{
+ class Worker {constructor(url){Worker.last=this;this.url=url;this.messages=[]}postMessage(m){this.messages.push(m)}terminate(){this.terminated=true}emit(data){this.onmessage({data})}}
+ const engine=createReviewEngine({WorkerClass:Worker,searchTimeout:1000}),worker=Worker.last;
+ assert.match(worker.url,/rafflesia/);
+ const position=engine.evaluate(new Chess().fen());assert.equal(worker.messages[0].ms,200);
+ worker.emit({cp:50,line:['e2e4']});const result=await position;assert.equal(result.best,'e2e4');assert.ok(result.win>50);
+ const c=new Chess();c.move('e4');const black=engine.evaluate(c.fen());worker.emit({cp:-50,line:['e7e5']});assert.ok((await black).win<50);
+ const pending=engine.evaluate(c.fen());engine.destroy();await assert.rejects(pending,/остановлен/);assert.equal(worker.terminated,true);
 });
 test('review only starts on demand, cancels and resumes; completed counts exclude unverified brilliants',async()=>{
  const dom=new JSDOM('<div id="frame"></div><div id="rail"><div class="moves"></div></div>'),d=dom.window.document;
@@ -101,7 +102,6 @@ test('review restarts once after a transient engine failure and retains progress
 
 test('worker timeout, malformed scores and cancellation terminate pending work',async()=>{
  class Worker{constructor(){Worker.last=this}postMessage(){}terminate(){this.terminated=true}emit(data){this.onmessage({data})}}
- let e=createReviewEngine({WorkerClass:Worker,timeout:10});const waiting=e.evaluate(new Chess().fen());await assert.rejects(waiting,/не ответил/);assert.equal(Worker.last.terminated,true);
- e=createReviewEngine({WorkerClass:Worker,timeout:1000,searchTimeout:15});Worker.last.emit('uciok');Worker.last.emit('readyok');const search=e.evaluate(new Chess().fen());await assert.rejects(search,/не ответил/);assert.equal(Worker.last.terminated,true);
- e=createReviewEngine({WorkerClass:Worker,timeout:1000});Worker.last.emit('uciok');Worker.last.emit('readyok');const bad=e.evaluate(new Chess().fen());await Promise.resolve();Worker.last.emit('bestmove e2e4');await assert.rejects(bad,/Нет оценки/);e.destroy();
+ let e=createReviewEngine({WorkerClass:Worker,searchTimeout:15});const waiting=e.evaluate(new Chess().fen());await assert.rejects(waiting,/не ответил/);assert.equal(Worker.last.terminated,true);
+ e=createReviewEngine({WorkerClass:Worker,searchTimeout:1000});const bad=e.evaluate(new Chess().fen());Worker.last.emit({line:['e2e4']});await assert.rejects(bad,/оценку/);e.destroy();
 });

@@ -35,3 +35,10 @@ test('blocked storage still syncs to server and warns when offline',async()=>{
  const messages=[]; const store=createBotStorage({client:clientWith(async()=>({error:'offline'})),userId:'alice',storage:null,onStatus:message=>messages.push(message)});
  store.put(row('game'));await tick();assert.ok(messages.some(message=>message.includes('Не удалось сохранить партию')));store.destroy();
 });
+test('suspended higher level game survives starting a new level 1 game',async()=>{
+ const storage=memory(), client=clientWith(async()=>({error:null}));
+ const store=createBotStorage({client,userId:'alice',storage});
+ const old={...row('old',['e4','e5']),level:4};store.put(old);await tick();store.suspend(old);store.put(row('new',['d4']));await tick();
+ const saved=JSON.parse(storage.getItem('shahmat.bot-games.v1.alice'));
+ assert.equal(saved.current.id,'new');assert.equal(saved.suspended[0].id,'old');assert.deepEqual(saved.suspended[0].moves,['e4','e5']);assert.ok(!saved.pending.some(x=>x._op==='delete'));store.destroy();
+});
