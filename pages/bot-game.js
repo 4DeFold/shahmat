@@ -10,7 +10,8 @@ import { createClient } from '@supabase/supabase-js';
 import { createMemberBoard } from './member-board.js';
 import { createMoveHistory, historyTransition, historyKeyTarget, historySoundMove } from './move-history.js';
 import { createGameSound } from './game-sound.js';
-import { createStockfish, BOT_LEVELS } from './stockfish-engine.js';
+import { BOT_LEVELS } from './stockfish-engine.js';
+import { createLocalEngine } from './local-engine.js';
 import { createBotStorage } from './bot-storage.js';
 import { BOT_DEMO_SCENARIOS as scenarios } from './bot-demo-scenarios.js';
 import { cachedUserId, startSessionMonitor } from './member-session.js';
@@ -26,6 +27,7 @@ const annotations=createBoardAnnotations({document,board});
 const names={q:'ферзь',r:'ладья',b:'слон',n:'конь'};
 const piece=(color,type)=>themedPieceSrc(color,type);
 let level=0, phase='choose', userId=null, store=null, game=null, chess=new Chess(), selected=null, promotion=null, last=null, engine=null, thinking=false, generation=0;
+let sessionReady=false, suspendedLevel=null;
 let launchDrain=null, premove=[], historyIndex=null, completedLevels=new Set(), threatKeys=new Set();
 let pageVisible=window.parent===window, orbitFrame=null, orbitAngle=0, orbitSpeed=0, lastFrame=0, demoClock=0, carouselPosition=0, carouselVelocity=0, drag=null, suppressClick=false, destroyed=false;
 const status=text=>{ if ($('status').textContent!==text) $('status').textContent=text; };
@@ -165,7 +167,12 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) stopOrbit
 
 function showLevel() {
   const bot=BOT_LEVELS[level];
+  const locked=level!==0;
   $('bot-name').textContent=bot.name; $('bot-completed').hidden=!completedLevels.has(level+1);
+  $('bot-locked').hidden=!locked; $('bot-suspended').hidden=suspendedLevel===null;
+  $('bot-play').disabled=locked || !sessionReady;
+  $('bot-play').setAttribute('aria-label',locked ? `${bot.name}: временно недоступен` : 'Играть с ботом');
+  shell.classList.toggle('level-locked',locked);
   $('game-bot-piece').src=piece('b',bot.piece); $('game-bot-name').textContent=`Бот ${bot.name}`;
   $('bot-prev').disabled=level===0; $('bot-next').disabled=level===BOT_LEVELS.length-1;
 }
@@ -247,10 +254,13 @@ function updateResign() { reveal('resign-wrap',!!resignAvailable()); }
 const timer=setInterval(updateResign,1000);
 async function botMove() {
   if(!game || phase!=='playing' || chess.turn()===playerColor() || chess.isGameOver() || thinking) return;
-  const current=++generation; thinking=true; status(!engine && level===5 ? 'Загружаем полную сеть Stockfish (около 75 МБ)…' : 'Stockfish думает…');
+  if(level!==0) return;
+  const current=++generation; thinking=true; status('Бот думает…');
   try {
-    if(!engine) engine=createStockfish(level);
-    const [move]=await Promise.all([engine.move(chess.fen()),wait(500)]);
+    if(!engine) engine=createLocalEngine();
+    const moves=chess.history({verbose:true}).map(m=>m.from+m.to+(m.promotion||''));
+    const [result]=await Promise.all([engine.search(new Chess().fen(),{ms:1000,moves}),wait(500)]);
+    const best=result.best, move={from:best.slice(0,2),to:best.slice(2,4),...(best[4]?{promotion:best[4]}:{})};
     if(current!==generation || phase!=='playing') return;
     cancelDrag(); selected=null; if(promotion?.premove) { promotion=null; reveal('promotion',false); } last=chess.move(move); thinking=false; draw(last); history(); if(pageVisible && !document.hidden) sound.play(last);
     if(!finishIfNeeded()) {
@@ -262,7 +272,7 @@ async function botMove() {
     }
   } catch (error) {
     if(current!==generation || phase!=='playing') return;
-    thinking=false; engine?.destroy(); engine=null; status(`${error.message || 'Не удалось загрузить Stockfish.'} Нажми «Повторить ход».`); reveal('retry-wrap',true);
+    thinking=false; engine?.destroy(); engine=null; status(`${error.message || 'Не удалось запустить бота.'} Нажми «Повторить ход».`); reveal('retry-wrap',true);
   }
 }
 function play(move) {
@@ -337,7 +347,7 @@ async function returnToSelection() {
 }
 $('retry-bot').addEventListener('click',()=>{ reveal('retry-wrap',false); void botMove(); });
 async function launch() {
-  if(phase!=='choose'||!userId||!store) return;
+  if(phase!=='choose'||!userId||!store||!sessionReady||level!==0||$('bot-play').disabled) return;
   let id; try { id=randomUUID(); } catch { status('Не удалось начать партию: безопасный генератор случайных чисел недоступен.'); return; }
   sound.prime(); const current=++generation;
   game={id,player_color:Math.random()<.5?'w':'b',level:level+1,moves:[],status:'active',started_at:new Date().toISOString(),updated_at:new Date().toISOString()};
@@ -394,8 +404,9 @@ async function launch() {
 $('bot-play').addEventListener('click',()=>void launch());
 async function restore(id) {
   userId=id; store=createBotStorage({client:supabase,userId:id,storage:localStorageOrNull(window),onStatus:text=>{$('save-status').textContent=/^(Партия сохранена|Сохраняем партию)/.test(text)?'':text;}});
-  const wins=await store.completed();if(destroyed||userId!==id)return;completedLevels=new Set(wins);if(phase==='choose'&&wins.length){level=Math.min(BOT_LEVELS.length-1,Math.max(...wins));carouselPosition=level;carouselVelocity=0;showLevel();positionOrbit();}
+  const wins=await store.completed();if(destroyed||userId!==id)return;completedLevels=new Set(wins);if(phase==='choose'){level=0;carouselPosition=0;carouselVelocity=0;showLevel();positionOrbit();}
   const row=await store.restore(); if(destroyed || userId!==id || phase!=='choose' || !row) return;
+  if(Number.isInteger(row.level) && row.level>1 && row.level<=6) { store.suspend(row); suspendedLevel=row.level; showLevel(); return; }
   try {
     if(!Number.isInteger(row.level) || row.level<1 || row.level>6 || !Array.isArray(row.moves) || row.moves.length>1000 || !Number.isFinite(Date.parse(row.started_at))) throw Error('invalid save');
     const restored=new Chess(); for(const move of row.moves) { if(restored.isGameOver()) throw Error('invalid save'); restored.move(move); }
@@ -405,7 +416,7 @@ async function restore(id) {
 }
 showLevel(); draw(); startOrbit(); if(pageVisible) animateEntry(); $('bot-play').disabled=true;
 function setPlayerAvatar(value) { const img=$('bot-player-avatar-image'), custom=typeof value==='string'&&/^data:image\/(?:png|jpeg);base64,/.test(value); img.src=custom?value:piece(playerColor(),'n'); img.classList.toggle('custom-profile-avatar',custom); }
-startSessionMonitor({auth:supabase.auth,cachedId:cachedUserId(localStorageOrNull(window)),open:async id=>{ void Promise.all([supabase.from('profile_media').select('avatar').eq('user_id',id).maybeSingle(),supabase.from('profile_rewards').select('avatar_unlocked').eq('user_id',id).maybeSingle()]).then(([media,reward])=>{if(!destroyed&&userId===id)setPlayerAvatar(!reward.error&&reward.data?.avatar_unlocked?media.data?.avatar:null);}).catch(()=>{}); await restore(id); if(!destroyed) $('bot-play').disabled=false; },logout:()=>{ destroyed=true; ++generation; stopOrbit(); engine?.destroy(); store?.destroy(); clearInterval(timer); clearInterval(activityTimer); sound.destroy(); if(window.parent===window) location.replace('/'); },accountChanged:()=>location.reload()});
+startSessionMonitor({auth:supabase.auth,cachedId:cachedUserId(localStorageOrNull(window)),open:async id=>{ void Promise.all([supabase.from('profile_media').select('avatar').eq('user_id',id).maybeSingle(),supabase.from('profile_rewards').select('avatar_unlocked').eq('user_id',id).maybeSingle()]).then(([media,reward])=>{if(!destroyed&&userId===id)setPlayerAvatar(!reward.error&&reward.data?.avatar_unlocked?media.data?.avatar:null);}).catch(()=>{}); await restore(id); if(!destroyed) {sessionReady=true;showLevel();} },logout:()=>{ destroyed=true; ++generation; stopOrbit(); engine?.destroy(); store?.destroy(); clearInterval(timer); clearInterval(activityTimer); sound.destroy(); if(window.parent===window) location.replace('/'); },accountChanged:()=>location.reload()});
 window.addEventListener('online',()=>store?.flush());
 document.addEventListener('visibilitychange',()=>{review.setVisible(pageVisible&&!document.hidden);if(!document.hidden)void reportBotActivity()});
 window.addEventListener('pagehide',event=>{if(!event.persisted)review.destroy()});

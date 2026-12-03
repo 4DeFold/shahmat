@@ -22,6 +22,12 @@ export function createBotStorage({ client, userId, storage, onStatus = () => {} 
       if (!disposed) { onStatus(localAvailable ? 'Нет связи: партия сохранена на устройстве, повторяем отправку.' : 'Не удалось сохранить партию. Проверь соединение и доступ к хранилищу.'); retry=setTimeout(() => { retry=null; void flush(); },5000); }
     } finally { writing=false; }
   }
+  function suspend(snapshot) {
+    if(!snapshot?.id)return;
+    data.suspended=[...(data.suspended||[]).filter(row=>row.id!==snapshot.id),snapshot];
+    if(data.current?.id===snapshot.id)data.current=null;
+    saveLocal();
+  }
   function put(snapshot) {
     const row={...snapshot,user_id:userId,moves:[...snapshot.moves]};
     data.current=row; const index=data.pending.findIndex(item => item.id===row.id && !(writing && item===data.pending[0]));
@@ -58,5 +64,5 @@ export function createBotStorage({ client, userId, storage, onStatus = () => {} 
       return row && !data.pending.some(item=>item.id===row.id && (item._op==='delete' || (!item._op && item.status!=='active'))) && !(data.current?.id===row.id && data.current.status!=='active') ? row : null;
     } catch { if (!disposed) onStatus('Не удалось загрузить сохранённую партию.'); return null; }
   }
-  return { put, remove, finish, markWin, completed, restore, flush, destroy() { disposed=true; if (retry!==null) clearTimeout(retry); } };
+  return { put, remove, finish, markWin, completed, restore, suspend, flush, destroy() { disposed=true; if (retry!==null) clearTimeout(retry); } };
 }

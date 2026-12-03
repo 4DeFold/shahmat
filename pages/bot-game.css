@@ -97,3 +97,8 @@
  #bot-app .bot-board-wrap > .player-row { padding:0; }
  #bot-app .bot-board-wrap .avatar { width:36px; height:36px; }
 }
+
+.bot-locked,.bot-suspended { margin:8px 0 0; color:var(--muted); font:600 12px/1.35 system-ui,sans-serif; }
+.bot-suspended { font-weight:400; }
+.bot-play:disabled { cursor:not-allowed; }
+.level-locked .hero-piece { filter:grayscale(1); opacity:.55; }

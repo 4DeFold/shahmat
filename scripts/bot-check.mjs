@@ -1,4 +1,4 @@
-// Browser acceptance check with mocked auth/storage and the real Stockfish worker.
+// Browser acceptance check with mocked auth/storage and the real local engine worker.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 const base=process.env.RESPONSIVE_BASE_URL||'http://127.0.0.1:4174';
@@ -22,7 +22,7 @@ try {
    return route.fulfill({json:{game:null}});
   });
   await page.goto(`${base}/bot`); await page.locator('#page-bot').waitFor({state:'visible'});
-  const nav=await page.locator('.sidebar-nav [data-page]').evaluateAll(els=>els.map(el=>el.dataset.page)); assert.deepEqual(nav,['game','bot','rating','watch','archive']);
+  const nav=await page.locator('.sidebar-nav [data-page]').evaluateAll(els=>els.map(el=>el.dataset.page)); assert.deepEqual(nav,['game','bot','puzzles','rating','friends','clans','watch','archive']);
   const frame=page.frameLocator('#bot-game-frame'); await frame.locator('#bot-play:not([disabled])').waitFor({timeout:20000});
   assert.equal(await frame.locator('#orbit-stage .orbit-board').count(),8);
   assert.equal(await frame.locator('.orbit-stage').count(),6);
@@ -162,16 +162,21 @@ try {
   await f.locator('#orbit-stage .orbit-board[data-index="2"][data-scenario="10"]').waitFor({state:'attached',timeout:5000});
   assert.ok(await puzzle.locator('.mini-square img').count()>3,'a different game appears'); await p.close();
  }
- // Launch immediately during a carousel transition: selected level is retained
- // and the board still emerges only after its orbit has settled.
+ // Locked levels cannot start via click, Enter or a forged button event.
  {
-  const p=await browser.newPage({viewport:{width:1100,height:800}});
+  const p=await browser.newPage({viewport:{width:1100,height:800},reducedMotion:'reduce'});
   await p.addInitScript(value=>localStorage.setItem('sb-eswyxbyddkajysogtglp-auth-token',JSON.stringify(value)),session);
   await p.route('https://eswyxbyddkajysogtglp.supabase.co/**',route=>{const path=new URL(route.request().url()).pathname; return route.fulfill({json:path==='/auth/v1/user'?user:path==='/rest/v1/profiles'?{username:'Alice',bio:'',palette:'forest'}:path==='/rest/v1/bot_games'?[]:{game:null}});});
   await p.goto(`${base}/bot`); const f=p.frameLocator('#bot-game-frame'); await f.locator('#bot-play:not([disabled])').waitFor();
-  await f.locator('#bot-next').evaluate(button=>{button.click(); document.querySelector('#bot-play').click();});
-  await f.locator('.fly-board').waitFor({timeout:10000}); await f.locator('#bot-app[data-phase=playing]').waitFor({timeout:12000});
-  assert.equal(await f.locator('#game-bot-name').textContent(),'Бот 2 уровень'); await p.close();
+  for(let i=1;i<6;i++) {
+   await f.locator('#bot-next').click();
+   assert.equal(await f.locator('#bot-play').isDisabled(),true);
+   assert.equal(await f.locator('#bot-locked').isVisible(),true);
+   await f.locator('#bot-name').evaluate(el=>el.ownerDocument.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})));
+   await f.locator('#bot-play').evaluate(button=>{button.disabled=false;button.click();});
+   assert.equal(await f.locator('#bot-app').getAttribute('data-phase'),'choose');
+  }
+  await p.close();
  }
  // Restore a game older than a minute to check resignation and persistence.
  const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
@@ -184,5 +189,5 @@ try {
  await f.locator('#bot-app[data-phase=finished]').waitFor(); assert.match(await f.locator('#status').textContent(),/сдались/);
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('shahmat.bot-games.v1.12345678-1234-1234-1234-123456789012')).current.status==='black_win');
  assert.ok(saved.some(row=>row.status==='black_win')); await page.close();
- console.log('✓ Bot navigation, orbit, transitions, actual Stockfish moves, save/restore, resignation and mobile reduced motion');
+ console.log('✓ Bot navigation, orbit, transitions, actual local engine moves, save/restore, resignation and mobile reduced motion');
 } finally { await browser.close(); }
