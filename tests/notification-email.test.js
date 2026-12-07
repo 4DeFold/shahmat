@@ -19,3 +19,9 @@ test('renderer rejects invalid origins, sender and type',()=>{
  assert.throws(()=>renderNotification({type:'invitation',sender:'a\nb',site}));
  assert.throws(()=>renderNotification({type:'unknown',site}));
 });
+test('rating digest lists changes, validates them and has a distinct opt-out',()=>{
+ const url=unsubscribe+'&type=rating',msg=renderNotification({type:'rank_change',site,unsubscribe:url,changes:[{mode:'blitz',from:5,to:3},{mode:'puzzle',from:8,to:9}]});
+ assert.match(msg.text,/Блиц: 5 → 3/);assert.match(msg.html,/Пазлы: 8 → 9/);assert.ok(msg.html.includes(site+'/rating'));assert.match(msg.html,/Отписаться от писем о рейтинге/);
+ assert.throws(()=>renderNotification({type:'rank_change',site,unsubscribe:url,changes:[{mode:'<img>',from:1,to:2}]}));
+ assert.throws(()=>renderNotification({type:'rank_change',site,unsubscribe,changes:[{mode:'blitz',from:1,to:2}]}));
+});

@@ -17,11 +17,12 @@ async function rpc(name:string, data:Record<string,unknown>) {
 }
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 Deno.serve(async(req:Request)=>{
- const url=new URL(req.url),token=url.searchParams.get('unsubscribe');
+ const url=new URL(req.url),token=url.searchParams.get('unsubscribe'),type=url.searchParams.get('type');
  if(token!==null){
-  if(!uuid.test(token))return page('<p>Ссылка недействительна.</p>',400);
-  if(req.method==='GET')return page('<p>Отключить напоминания о пазлах?</p><form method="post"><button type="submit">Отписаться</button></form>');
-  if(req.method==='POST'){try{await rpc('email_unsubscribe',{p_token:token});return page('<p>Напоминания отключены. Остальные настройки можно изменить на сайте.</p>');}catch{return page('<p>Не удалось изменить настройки. Попробуй ещё раз.</p>',503)}}
+  if(!uuid.test(token)||(type!==null&&type!=='rating'))return page('<p>Ссылка недействительна.</p>',400);
+  const label=type==='rating'?'письма об изменении места в рейтинге':'напоминания о пазлах';
+  if(req.method==='GET')return page(`<p>Отключить ${label}?</p><form method="post"><button type="submit">Отписаться</button></form>`);
+  if(req.method==='POST'){try{await rpc(type==='rating'?'email_unsubscribe_rating':'email_unsubscribe',{p_token:token});return page('<p>Уведомления отключены. Остальные настройки можно изменить на сайте.</p>');}catch{return page('<p>Не удалось изменить настройки. Попробуй ещё раз.</p>',503)}}
   return page('<p>Метод не поддерживается.</p>',405);
  }
  // HMAC-signed, short-lived single-use dispatch requests: never put the
@@ -40,8 +41,14 @@ Deno.serve(async(req:Request)=>{
   for(let i=0;i<5;i++){
    const job=await rpc('email_notification_claim',{p_schedule:body.schedule===true&&i===0});if(!job)break;
    try{
-    const unsubscribe=`${supabase}/functions/v1/mail-dispatch?unsubscribe=${job.unsubscribe_token}`;
-    const message=renderNotification({type:job.kind,sender:job.sender,site,unsubscribe});
+    const unsubscribe=`${supabase}/functions/v1/mail-dispatch?unsubscribe=${job.unsubscribe_token}${job.kind==='rank_change'?'&type=rating':''}`;
+    const message=renderNotification({type:job.kind,sender:job.sender,site,unsubscribe,changes:job.changes});
+    // A queued or delayed worker must not start reminder/digest SMTP at night.
+    if(job.kind!=='invitation'){
+     const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Almaty',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+     const minutes=Number(parts.find(p=>p.type==='hour')?.value)*60+Number(parts.find(p=>p.type==='minute')?.value);
+     if(minutes<420||minutes>=1409)throw Error('outside delivery window');
+    }
     await transporter.sendMail({from:{name:'shahmat.xyz',address:smtpUser},to:job.email,...message});
     await rpc('email_notification_finish',{p_id:job.id,p_success:true});processed++;
    }catch{failed++;await rpc('email_notification_finish',{p_id:job.id,p_success:false});}
