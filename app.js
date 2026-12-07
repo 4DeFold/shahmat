@@ -9,6 +9,7 @@ import { createRatingView } from './pages/rating.js';
 import { startOnlinePresence, guestPresenceId } from './pages/online-presence.js';
 import { startMatchHeartbeat } from './pages/match-heartbeat.js';
 import { startDirectChallenges } from './pages/direct-challenges.js';
+import { createEmailPreferences } from './pages/email-preferences.js';
 import { createClient } from '@supabase/supabase-js';
 import './theme.js';
 import './pages/profile.css';
@@ -281,7 +282,7 @@ const isSocialPage = name => name === 'friends' || name === 'clans';
 const viewId = name => name === 'home' ? 'dashboard-home' : isSocialPage(name) ? 'page-social' : `page-${name}`;
 const viewLoads = new Map();
 let frameReady = null, botFrameReady = null, watchFrameReady = null, archiveFrameReady = null, puzzlesFrameReady = null, ratingView = null, socialView = null, profileView = null, profileReturnPage = 'rating';
-let challenges = null;
+let challenges = null, emailPreferences = null;
 let onlineStop = null, heartbeatStop = null, onlineUser = null, onlineCount = null, onlineNames = null, onlineEpoch = 0, onlineUsername = null;
 async function openDirectGame(gameId) {
   await showPage('game',{updateHistory:true,focus:true});
@@ -296,6 +297,7 @@ async function openDirectGame(gameId) {
 function sendOnline() { $('member-game-frame')?.contentWindow?.postMessage({ type: 'shahmat-online', count: onlineCount }, window.location.origin); }
 async function startOnline(id, username = null) {
   if (onlineUser === id && onlineUsername === username) return;
+  emailPreferences?.invalidate();
   const epoch = ++onlineEpoch, previous = onlineStop?.(); onlineStop = null; heartbeatStop?.(); challenges?.destroy(); challenges=null; onlineUser = id; onlineUsername = username; onlineCount = null; sendOnline();
   onlineNames = null; ratingView?.setOnlineNames(null);
   heartbeatStop = !id.startsWith('guest:') ? startMatchHeartbeat(supabase, window) : null;
@@ -317,7 +319,7 @@ async function loadView(name) {
     if (name === 'home') void import('./pages/home-particles.js').then(({createHomeParticles}) => { const home=$('dashboard-home'); if(home&&!home.dataset.particlesReady) { home.dataset.particlesReady='true'; createHomeParticles(home); } }).catch(()=>{});
     if (name === 'rating') { ratingView = createRatingView($('page-rating'), supabase, { showSelf:true, onOpenProfile:openOtherProfile }); ratingView.setUnit(rankUnit); ratingView.setOnlineNames(onlineNames); }
     if (key === 'social') socialView=socialModule.createSocialView($('page-social'),supabase,{onOpenProfile:openOtherProfile,onChallenge:name=>challenges?.send(name),ownName:()=>profile?.username});
-    if (name === 'settings') { applyPalette(selectedPalette); applyRankUnit(rankUnit); window.dispatchEvent(new Event('shahmat-piece-set')); }
+    if (name === 'settings') { applyPalette(selectedPalette); applyRankUnit(rankUnit); window.dispatchEvent(new Event('shahmat-piece-set')); emailPreferences=createEmailPreferences($('page-settings'),supabase,()=>onlineUser); }
     if (name === 'profile') {
       updateProfileAppearance();
       profileView = createProfileView($('page-profile'), supabase, { onBack() { void showPage(profileReturnPage,{updateHistory:true,focus:true}); }, onTheme(palette,theme) { const sidebar=$('app-sidebar');if(!sidebar)return;if(palette){applyProfileTheme(sidebar,palette,theme);sidebar.style.backgroundColor='var(--surface-raised)';}else clearProfileTheme(sidebar); }, onLoaded(updated) { profile = updated; }, onSaved(updated, media) {
@@ -426,6 +428,7 @@ async function showPage(name, { updateHistory = false, focus = false } = {}) {
     });
     if (name === 'profile' && profileWasHidden) { delete $('page-profile').dataset.profileOther; const requested=new URLSearchParams(window.location.search).get('player'); if(requested) {history.replaceState(null,'',window.location.pathname); showProfileData(()=>profileView?.showOther(requested));} else { updateProfileAppearance(); showProfileData(()=>profileView?.show(profile, appearanceUserId)); } }
     else if (name !== 'profile') hideProfileData();
+    if (name === 'settings') void emailPreferences?.load();
     if (name === 'rating') ratingView?.show(); else ratingView?.hide();
     if (isSocialPage(name)) socialView?.show(name); else socialView?.hide();
     if (name !== 'settings') { clearTimeout(rankInfoTimer); rankInfoPinned = false; showRankInfo(false); }

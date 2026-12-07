@@ -11,6 +11,16 @@
     </div>
     <div id="rank-info" class="rank-info" aria-hidden="true"><div class="rank-info-clip"><div class="rank-info-content">Яры — оценка силы в шахматах: учитывают исход, силу соперника и отдельно моделируют ничьи. Эло — классический рейтинг, который рассчитывается параллельно. Значения могут отличаться; место в рейтинге определяется только ярами. Эло начинает считаться с 1000 после запуска этой функции.</div></div></div>
   </section>
+  <section class="email-settings" aria-labelledby="email-settings-title">
+    <h3 id="email-settings-title">Письма<span>.</span></h3>
+    <p>Необязательные уведомления на почту аккаунта. Коды входа и восстановления приходят независимо от этих настроек.</p>
+    <fieldset id="email-preferences" disabled><legend class="visually-hidden">Уведомления по почте</legend>
+      <label><input type="checkbox" name="email-invitations"><span><strong>Приглашения на партию</strong><small>Когда друг или соклановец приглашает сыграть. Не чаще одного письма за 6 часов; приглашение действует около трёх минут.</small></span></label>
+      <label><input type="checkbox" name="email-reminders"><span><strong>Напоминания о пазлах</strong><small>После 14 дней без посещений, не чаще одного раза в 30 дней.</small></span></label>
+    </fieldset>
+    <p id="email-preferences-status" role="status" aria-live="polite">Загружаем настройки…</p>
+    <button type="button" id="email-preferences-retry" hidden>Повторить</button>
+  </section>
   <section class="piece-settings" aria-labelledby="piece-settings-title">
     <h3 id="piece-settings-title">Фигуры<span>.</span></h3>
     <p>Выбери набор фигур для досок и профиля.</p>

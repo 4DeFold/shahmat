@@ -117,7 +117,8 @@
   ],
   "git": {
     "deploymentEnabled": {
-      "arena/482b037c-shahmat": false
+      "arena/482b037c-shahmat": false,
+      "arena/f661ea5b-shahmat": false
     }
   }
 }
