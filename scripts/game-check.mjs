@@ -19,6 +19,7 @@ for (const width of [280, 390, 1440]) {
     await page.locator('#play').click();
     await page.locator('#board').waitFor({ state: 'visible' });
     assert.equal(new URL(page.url()).pathname, '/play');
+    await page.locator('#board .square').first().waitFor();
     assert.equal(await page.locator('.square').count(), 64);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${width}: horizontal overflow`);
     assert.equal(await page.locator('#status').textContent(), 'Ваш ход.');
@@ -94,3 +95,53 @@ for (const width of [280, 390, 1440]) {
   } finally { await browser.close(); }
 }
 console.log('✓ Guest landing → game, legal move, bot reply, persistence and registration at 280/390/1440px');
+
+// Real pointer gestures, including black orientation and a touch drag. The
+// guest page must keep the captured board cells alive when it redraws.
+for (const side of ['w', 'b']) {
+  const browser = await chromium.launch(options);
+  try {
+    const context = await browser.newContext({ viewport:{width:900,height:850}, reducedMotion:'reduce' });
+    const page = await context.newPage();
+    const requests = [];
+    page.on('request', req => requests.push(req.url()));
+    await page.addInitScript(color => localStorage.setItem('shahmat.guest-game.v1', JSON.stringify({version:1,moves: color==='w'?[]:['e4'],playerColor:color})), side);
+    await page.goto(`${base}/play`);
+    await page.locator('#board .square').first().waitFor();
+    const from=side==='w'?'e2':'e7', to=side==='w'?'e4':'e5';
+    const centre=async sq=>{const r=await page.locator(`[data-square=${sq}]`).boundingBox();return {x:r.x+r.width/2,y:r.y+r.height/2};};
+    const a=await centre(from), b=await centre(to);
+    await page.mouse.move(a.x,a.y); await page.mouse.down({button:'right'});
+    await page.mouse.move(b.x,b.y,{steps:8}); await page.mouse.up({button:'right'});
+    assert.equal(await page.locator(`.annotation-item[data-annotation="${from}-${to}"]`).count(),1,`${side}: arrow`);
+    await page.mouse.move(a.x,a.y); await page.mouse.down();
+    await page.mouse.move(b.x,b.y,{steps:8});
+    assert.equal(await page.locator('.drag-ghost').count(),1,`${side}: dragging feedback`);
+    await page.mouse.up();
+    await page.waitForFunction(square=>!!document.querySelector(`[data-square="${square}"] .piece`),to);
+    assert.equal(await page.locator('.annotation-item').count(),0,`${side}: left click clears arrows`);
+    await page.waitForFunction(color=>JSON.parse(localStorage.getItem('shahmat.guest-game.v1')).moves.length >= (color==='w'?2:3),side,{timeout:15000});
+    assert.ok(requests.some(url=>url.includes('/engines/rafflesia-398a4c0.js')),'the same local worker as level 1 must load');
+    assert.equal(requests.some(url=>url.includes('stockfish')),false,'guest must not load the large Stockfish engine');
+    await context.close();
+  } finally { await browser.close(); }
+}
+{
+  const browser = await chromium.launch(options);
+  try {
+    const context=await browser.newContext({viewport:{width:390,height:850},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+    const page=await context.newPage();
+    await page.addInitScript(()=>localStorage.setItem('shahmat.guest-game.v1',JSON.stringify({version:1,moves:[],playerColor:'w'})));
+    await page.goto(`${base}/play`); await page.locator('#board .square').first().waitFor();
+    const from=await page.locator('[data-square=e2]').boundingBox(),to=await page.locator('[data-square=e4]').boundingBox();
+    const session=await context.newCDPSession(page);
+    const point=r=>({x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)});
+    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point(from)]});
+    await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[point(to)]});
+    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('shahmat.guest-game.v1')).moves[0]==='e4');
+    assert.equal(await page.locator('[data-square=e4] .piece').count(),1,'touch drag places piece');
+    await context.close();
+  } finally { await browser.close(); }
+}
+console.log('✓ Guest arrows, mouse drag on both sides, touch drag, and the real level-1 worker');

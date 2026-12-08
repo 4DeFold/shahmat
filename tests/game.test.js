@@ -11,7 +11,7 @@ import { renderCaptures } from '../pages/board-insights.js';
 
 const html = await readFile('pages/play.html', 'utf8');
 const source = (await readFile('pages/play.js', 'utf8')).replace(/^import .*;\n/gm, '') + '\nwindow.testGame = game; window.testRender = render;';
-function setup({ saved = null, storageError = false, memberId = null, now = null, random = 0.1, botMove = chooseBotMove } = {}) {
+function setup({ saved = null, storageError = false, memberId = null, now = null, random = 0.1, botMove = chooseBotMove, engineFactory = null } = {}) {
   const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'https://example.com/play', pretendToBeVisual: true });
   if (memberId) {
     dom.window.document.body.dataset.gameUser = memberId; dom.window.confirm = () => true;
@@ -26,7 +26,16 @@ function setup({ saved = null, storageError = false, memberId = null, now = null
   dom.window.themedPieceSrc = (color,type) => `/pieces/cburnett/${color}${type.toUpperCase()}.svg`;
   dom.window.setBoardPiece = (img,color,type)=>{img.src=dom.window.themedPieceSrc(color,type)};
   dom.window.Chess = Chess;
-  dom.window.chooseBotMove = botMove;
+  dom.window.createLocalEngine = engineFactory || (() => ({
+    search(fen, {ms, moves}) {
+      assert.equal(ms, 1000);
+      const chess = new Chess(fen);
+      for (const uci of moves) chess.move({from:uci.slice(0,2), to:uci.slice(2,4), promotion:uci[4]});
+      const move = botMove(chess);
+      return Promise.resolve({best:move.from + move.to + (move.promotion || '')});
+    },
+    destroy() {},
+  }));
   Object.assign(dom.window,{premoveTargets,validPremove,normalizePremove,projectPremoves,createBoardAnnotations,createGameSound,renderCaptures});
   dom.window.eval(source);
   const { document } = dom.window;
@@ -282,4 +291,41 @@ test('guest player strips show captures for the appropriate side', () => {
   assert.equal(document.querySelectorAll('#guest-player-captured img').length, 1);
   assert.equal(document.querySelectorAll('#guest-bot-captured img').length, 1);
   window.close();
+});
+
+
+test('guest retries engine failure without changing saved moves', async () => {
+  let attempts=0, requests=[];
+  const app=setup({engineFactory:()=>({
+    search(fen,options){ requests.push({fen,options}); return ++attempts===1 ? Promise.reject(new Error('Движок недоступен.')) : Promise.resolve({best:'e7e5'}); },
+    destroy() {},
+  })});
+  app.click('e2'); app.click('e4');
+  await delay(20);
+  assert.match(app.document.querySelector('#status').textContent,/Движок недоступен/);
+  assert.equal(app.document.querySelector('#retry-bot').hidden,false);
+  assert.deepEqual(app.game.history(),['e4']);
+  app.document.querySelector('#retry-bot').click();
+  assert.equal(app.document.querySelector('#retry-bot').hidden,true);
+  await delay(600);
+  assert.deepEqual(app.game.history(),['e4','e5']);
+  assert.equal(requests.length,2);
+  assert.equal(requests[0].fen,new Chess().fen());
+  assert.equal(requests[0].options.ms,1000);
+  assert.deepEqual(Array.from(requests[0].options.moves),['e2e4']);
+  app.window.close();
+});
+
+test('late engine results do not modify a game replaced in another tab', async () => {
+  let resolveSearch, destroyed=0;
+  const app=setup({engineFactory:()=>({search:()=>new Promise(resolve=>{resolveSearch=resolve}),destroy(){destroyed++}})});
+  app.click('e2'); app.click('e4');
+  app.window.localStorage.setItem('shahmat.guest-game.v1',savedGame(['d4','d5']));
+  app.window.dispatchEvent(new app.window.StorageEvent('storage',{key:'shahmat.guest-game.v1'}));
+  resolveSearch({best:'e7e5'});
+  await delay(600);
+  assert.equal(destroyed,1);
+  assert.deepEqual(app.game.history(),['d4','d5']);
+  assert.deepEqual(JSON.parse(app.window.localStorage.getItem('shahmat.guest-game.v1')).moves,['d4','d5']);
+  app.window.close();
 });
