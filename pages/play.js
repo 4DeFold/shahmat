@@ -8,7 +8,7 @@ import { Chess } from 'chess.js';
 import {renderCaptures} from './board-insights.js';
 import { premoveTargets, validPremove, normalizePremove, projectPremoves } from './premove.js';
 import { createBoardAnnotations } from './board-annotations.js';
-import { chooseBotMove } from './bot.js';
+import { createLocalEngine } from './local-engine.js';
 import './game-theme.js';
 
 const game = new Chess();
@@ -21,7 +21,11 @@ const options = document.getElementById('promotion-options');
 const pieceSrc = (color, type) => themedPieceSrc(color,type);
 const names = { k:'король', q:'ферзь', r:'ладья', b:'слон', n:'конь', p:'пешка' };
 const files = 'abcdefgh';
-let selected = null, pending = null, botTimer = null, botThinking = false, lastMove = null, premove = [], drag = null, suppressClick = false;
+let selected = null, pending = null, botThinking = false, lastMove = null, premove = [], drag = null, suppressClick = false;
+let engine = null, generation = 0;
+const retryBot = document.getElementById('retry-bot');
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+function cancelBot() { ++generation; engine?.destroy(); engine = null; botThinking = false; retryBot.hidden = true; }
 const annotations = createBoardAnnotations({ document, board });
 let newGameAt = null, countdownTimer = null;
 const guestWaitMs = 60 * 60 * 1000;
@@ -59,19 +63,33 @@ function restoreGame() {
     storageFailure('Не удалось восстановить сохранённую партию.');
   }
 }
-function scheduleBot() {
-  if (botTimer !== null || game.isGameOver() || game.turn() === playerColor) return;
-  botThinking = true;
-  botTimer = setTimeout(() => {
-    if (game.isGameOver() || game.turn() === playerColor) { botThinking = false; botTimer = null; render(); return; }
-    const botMove = chooseBotMove(game);
-    if (botMove) { lastMove = game.move(botMove); sound.play(lastMove); saveGame(); }
-    botThinking = false; botTimer = null; selected = null; if(pending?.premove) { pending=null; promotion.hidden=true; } cancelDrag(); render(lastMove);
+async function scheduleBot() {
+  if (botThinking || game.isGameOver() || game.turn() === playerColor) return;
+  const current = ++generation;
+  botThinking = true; retryBot.hidden = true;
+  status.textContent = 'Бот думает…';
+  try {
+    if (!engine) engine = createLocalEngine();
+    const moves = game.history({verbose:true}).map(m => m.from + m.to + (m.promotion || ''));
+    const [result] = await Promise.all([engine.search(new Chess().fen(), {ms:1000, moves}), wait(500)]);
+    if (current !== generation || game.isGameOver() || game.turn() === playerColor) return;
+    const best = result.best;
+    const move = {from:best.slice(0,2), to:best.slice(2,4), ...(best[4] ? {promotion:best[4]} : {})};
+    lastMove = game.move(move); sound.play(lastMove); saveGame();
+    botThinking = false; selected = null;
+    if (pending?.premove) { pending = null; promotion.hidden = true; }
+    cancelDrag(); render(lastMove);
     const queued = premove.shift();
     if (!game.isGameOver() && queued && validPremove(game, queued, playerColor)) { playMove(normalizePremove(game,queued)); return; }
     if (queued) { premove=[]; render(); if (!game.isGameOver()) status.textContent = 'Предварительный ход отменён: он больше невозможен.'; }
-  }, 380);
+  } catch (error) {
+    if (current !== generation) return;
+    botThinking = false; engine?.destroy(); engine = null;
+    status.textContent = `${error.message || 'Не удалось запустить бота.'} Нажми «Повторить ход».`;
+    retryBot.hidden = false;
+  }
 }
+retryBot.addEventListener('click', () => void scheduleBot());
 
 function resultText() {
   if (game.isCheckmate()) return game.turn() === playerColor ? 'Мат. Бот победил.' : 'Мат. Вы победили!';
@@ -80,6 +98,7 @@ function resultText() {
   if (game.isInsufficientMaterial()) return 'Ничья: недостаточно фигур.';
   if (game.isDraw()) return 'Ничья.';
   if (botThinking) return 'Бот думает…';
+  if (!retryBot.hidden && game.turn() !== playerColor) return 'Не удалось запустить бота. Нажми «Повторить ход».';
   return game.isCheck() ? 'Шах! Ваш ход.' : 'Ваш ход.';
 }
 function animateMove(move) {
@@ -132,28 +151,44 @@ function projected() { return premove.length ? projectPremoves(game,premove,play
 function render(move = null) {
   const shown=projected();
   const legal = selected ? (game.turn() === playerColor && !premove.length ? game.moves({ square:selected, verbose:true }) : premoveTargets(shown, selected, playerColor)).map(move => move.to) : [];
-  const fragment = document.createDocumentFragment();
   const ranks = playerColor === 'w' ? [8,7,6,5,4,3,2,1] : [1,2,3,4,5,6,7,8];
   const columns = playerColor === 'w' ? [...files] : [...files].reverse();
+  // Keep cells alive during a gesture: replacing a captured pointer's target
+  // cancels dragging and annotations, particularly on touch browsers.
   for (const rank of ranks) for (const column of columns) {
-    const file = files.indexOf(column);
-    const square = files[file] + rank, piece = shown.get(square);
-    const cell = document.createElement('button');
-    cell.type = 'button'; cell.className = `square ${(rank + file) % 2 ? 'dark' : 'light'}`;
-    cell.dataset.square = square;
+    const file = files.indexOf(column), square = column + rank, piece = shown.get(square);
+    let cell = board.querySelector(`[data-square="${square}"]`);
+    if (!cell) {
+      cell = document.createElement('button'); cell.type = 'button';
+      cell.className = `square ${(rank + file) % 2 ? 'dark' : 'light'}`;
+      cell.dataset.square = square; board.append(cell);
+    }
     cell.classList.toggle('selected', selected === square);
     cell.classList.toggle('premove', premove.some(m=>m.from===square || m.to===square));
     cell.classList.toggle('possible', legal.includes(square));
     cell.classList.toggle('premove-dest', (game.turn() !== playerColor || premove.length>0) && legal.includes(square));
     cell.classList.toggle('last-move', !!lastMove && (lastMove.from === square || lastMove.to === square));
+    cell.classList.toggle('check', !!piece && piece.type === 'k' && piece.color === game.turn() && game.isCheck());
     cell.setAttribute('aria-label', `${square}, ${piece ? (piece.color === 'w' ? 'белые, ' : 'чёрные, ') + names[piece.type] : 'пусто'}${legal.includes(square) ? ', возможный ход' : ''}${premove.some(m=>m.from===square || m.to===square) ? ', предварительный ход' : ''}`);
     cell.setAttribute('aria-pressed', String(selected === square));
-    if (piece) { const icon = document.createElement('img'); icon.className = 'piece'; setBoardPiece(icon,piece.color,piece.type); icon.alt = ''; icon.draggable = false; const real=game.get(square); if(premove.length&&(!real||real.color!==piece.color||real.type!==piece.type))icon.classList.add('premove-ghost'); cell.append(icon); }
-    if (rank === ranks[7]) { const coord = document.createElement('span'); coord.className = 'coord file'; coord.textContent = files[file]; cell.append(coord); }
-    if (column === columns[0]) { const coord = document.createElement('span'); coord.className = 'coord rank'; coord.textContent = rank; cell.append(coord); }
-    fragment.append(cell);
+    let icon = cell.querySelector('.piece');
+    if (piece) {
+      if (!icon) { icon = document.createElement('img'); icon.className = 'piece'; icon.alt = ''; icon.draggable = false; cell.prepend(icon); }
+      setBoardPiece(icon,piece.color,piece.type);
+      const real=game.get(square); icon.classList.toggle('premove-ghost',!!premove.length&&(!real||real.color!==piece.color||real.type!==piece.type));
+    } else icon?.remove();
+    let fileCoord = cell.querySelector('.coord.file'), rankCoord = cell.querySelector('.coord.rank');
+    if (rank === ranks[7]) { if (!fileCoord) { fileCoord=document.createElement('span'); fileCoord.className='coord file'; cell.append(fileCoord); } fileCoord.textContent=column; } else fileCoord?.remove();
+    if (column === columns[0]) { if (!rankCoord) { rankCoord=document.createElement('span'); rankCoord.className='coord rank'; cell.append(rankCoord); } rankCoord.textContent=rank; } else rankCoord?.remove();
   }
-  board.replaceChildren(fragment); annotations.refresh();
+  // A new game can change sides; reorder only then, not while dragging.
+  if (board.querySelector('.square')?.dataset.square !== columns[0] + ranks[0]) {
+    for (const rank of ranks) for (const column of columns) board.append(board.querySelector(`[data-square="${column + rank}"]`));
+    annotations.clear();
+  }
+  const overlay = board.querySelector('.board-annotations');
+  if (overlay && overlay !== board.lastElementChild) board.append(overlay);
+  annotations.refresh();
   document.getElementById('player-color').textContent = playerColor === 'w' ? 'Белые' : 'Чёрные';
   document.getElementById('bot-color').textContent = playerColor === 'w' ? 'Чёрные' : 'Белые';
   document.getElementById('player-avatar').src = pieceSrc(playerColor, 'n');
@@ -229,7 +264,7 @@ function updateCountdown() {
   }
   const seconds = Math.max(0, Math.ceil((newGameAt - Date.now()) / 1000));
   if (seconds === 0) {
-    newGameAt = null; lastMove = null; selected = null; pending = null; premove=[]; annotations.clear(); cancelDrag();
+    cancelBot(); newGameAt = null; lastMove = null; selected = null; pending = null; premove=[]; annotations.clear(); cancelDrag();
     promotion.hidden = true; game.reset(); playerColor = randomColor(); saveGame(); scheduleBot(); render();
     updateCountdown();
     return;
@@ -250,8 +285,7 @@ if (!memberId) {
   // Reconcile tabs and pages restored from the browser's back-forward cache.
   function syncGuestGame() {
     try { localStorage.getItem(storageKey); } catch { updateCountdown(); return; }
-    if (botTimer !== null) clearTimeout(botTimer);
-    botTimer = null; botThinking = false; selected = null; pending = null; lastMove = null; newGameAt = null; premove=[]; annotations.clear(); cancelDrag();
+    cancelBot(); selected = null; pending = null; lastMove = null; newGameAt = null; premove=[]; annotations.clear(); cancelDrag();
     promotion.hidden = true; game.reset(); restoreGame();
     updateCountdown(); scheduleBot(); render();
   }
@@ -263,10 +297,10 @@ if (!memberId) {
 }
 if (memberId) document.getElementById('new-game').addEventListener('click', () => {
   if (game.history().length && !window.confirm('Начать новую партию? Текущая партия будет удалена с этого устройства.')) return;
-  if (botTimer !== null) clearTimeout(botTimer);
-  botTimer = null; botThinking = false; selected = null; pending = null; lastMove = null; premove=[]; annotations.clear(); cancelDrag();
+  cancelBot(); selected = null; pending = null; lastMove = null; premove=[]; annotations.clear(); cancelDrag();
   promotion.hidden = true; game.reset(); playerColor = randomColor(); saveGame(); scheduleBot(); render();
 });
+window.addEventListener('pagehide', () => cancelBot());
 restoreGame();
 updateCountdown();
 scheduleBot();
