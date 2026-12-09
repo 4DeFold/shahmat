@@ -78,7 +78,7 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
    if(index<game.moves.length){later(next,randomDelay());return;}
    if(chess.isCheckmate()) {
     const winner=chess.turn()==='w'?'black':'white',n=2+Math.floor(Math.random()*49),rated=card.dataset.kind==='rated';
-    for(const [el,color] of [[white,'white'],[black,'black']]){const won=color===winner;el.textContent=rated?`${won?'+':'−'}${n} ЯР`:'0 ЯР';el.className=`demo-delta demo-${color} is-visible ${rated?(won?'positive':'negative'):'neutral'}`;}
+    for(const [el,color] of [[white,'white'],[black,'black']]){const won=color===winner;el.textContent=rated?`${won?'+':'−'}${n}`:'0';el.className=`demo-delta demo-${color} is-visible ${rated?(won?'positive':'negative'):'neutral'}`;}
    }
    later(()=>{
     if(reduced()){runDemo(card);return;}

@@ -27,3 +27,12 @@ test('friends and own clan show sorted presence and current positions',async()=>
  view.show('clans');await tick();await tick();assert.equal(doc.querySelector('#social-own-clan').hidden,false);assert.equal(doc.querySelector('#social-own-title').textContent,'Our clan');assert.equal(doc.querySelector('#social-clan-directory').hidden,true);assert.equal(doc.querySelector('#social-own-content .social-name').textContent,'Active');doc.querySelector('#social-all-clans').click();assert.equal(doc.querySelector('#social-clan-directory').hidden,false);doc.querySelector('#social-my-clan').click();await tick();assert.equal(doc.querySelector('#social-own-clan').hidden,false);
  view.destroy();dom.window.close();
 });
+test('clan list and member ratings follow the selected unit while eligibility stays in ЯР',async()=>{
+ const dom=new JSDOM(readFileSync('pages/social.html','utf8'),{pretendToBeVisual:true}),{window}=dom,doc=window.document,root=doc.querySelector('#page-social');
+ window.HTMLDialogElement.prototype.showModal=function(){this.open=true};window.HTMLDialogElement.prototype.close=function(){this.open=false};
+ const clans=[{id:'a',name:'Alpha',members:1,rating:1500,rating_elo:800,open:true},{id:'b',name:'Beta',members:1,rating:1000,rating_elo:1400,open:true}];
+ const client={async rpc(name){if(name==='social_clans_snapshot')return {data:{clans,my_clan:null}};if(name==='social_clan_detail')return {data:{id:'b',name:'Beta',owner:'Bob',open:true,min_rating:1100,is_member:false,is_owner:false,requests:[],members:[{username:'Bob',rating:1000,rating_elo:1400}]}};throw Error(name)}};
+ const view=createSocialView(root,client);view.show('clans');await new Promise(r=>setTimeout(r,0));
+ assert.deepEqual([...doc.querySelectorAll('#social-clan-list .social-name')].map(x=>x.textContent),['Alpha','Beta']);view.setUnit('elo');assert.deepEqual([...doc.querySelectorAll('#social-clan-list .social-name')].map(x=>x.textContent),['Beta','Alpha']);assert.match(doc.querySelector('#social-clan-list').textContent,/1400 Эло/);
+ doc.querySelector('#social-clan-list .social-name').click();await new Promise(r=>setTimeout(r,0));assert.match(doc.querySelector('#social-dialog-content').textContent,/1400 Эло/);assert.match(doc.querySelector('#social-dialog-content').textContent,/1100 ЯР/);view.setUnit('yar');assert.match(doc.querySelector('#social-dialog-content').textContent,/1000 ЯР/);view.destroy();dom.window.close();
+});
