@@ -60,11 +60,21 @@ export function createMemberGame({ document, api, opponentName = async () => nul
   }
   function syncAvatarColors() { for(const who of ['player','opponent']) {const img=$(`${who}-avatar-image`);const expected=who==='player'?currentColor():(currentColor()==='w'?'b':'w');if(img && !img.classList.contains('custom-profile-avatar') && !img.getAttribute('src')?.endsWith(`/${expected}N.svg`)) setAvatar(who,avatars[who].value,avatars[who].set); } }
 
+  function renderDeltas() {
+    for (const who of ['player','opponent']) {
+      const el=$(who+'-rating-delta'),record=ratingResult?.[who];
+      const before=record?.[`before_${rankUnit}`],after=record?.[`after_${rankUnit}`];
+      if(before==null || after==null){el.hidden=true;el.textContent='';continue;}
+      const delta=after-before,formatted=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(Math.abs(delta));
+      el.textContent=`${delta>0?'+':delta<0?'−':''}${formatted} ${rankUnit==='elo'?'Эло':'ЯР'}`;
+      el.className=`rating-delta ${delta>0?'positive':delta<0?'negative':'neutral'}`;el.hidden=false;
+    }
+  }
   function renderRatings() {
     for (const who of ['player','opponent']) {
-      const base=who === 'player' ? (scores?.self || ownScore) : scores?.opponent; const record=ratingResult?.[who]; const data=record ? {...base, yar:record.after_yar, elo:record.after_elo ?? base?.elo} : base; ratingCounts[who].set(data?.[rankUnit], rankUnit, !!data); const badge=$(who+'-top-status'); if(badge){const place=Number(data?.topPlace);badge.hidden=!(place>=1&&place<=5);badge.textContent=badge.hidden?'':`Топ ${place}`;} const img=$(who+'-avatar-image');if(img)img.parentElement.style.backgroundColor=profileAvatarColor(data?.palette);
+      const base=who === 'player' ? (scores?.self || ownScore) : scores?.opponent; const record=ratingResult?.[who]; const data=record ? {...base, yar:record.after_yar, elo:record.after_elo} : base; ratingCounts[who].set(data?.[rankUnit], rankUnit, !!data); const badge=$(who+'-top-status'); if(badge){const place=Number(rankUnit==='elo'?data?.topPlaceElo:data?.topPlace);badge.hidden=!(place>=1&&place<=5);badge.textContent=badge.hidden?'':`Топ ${place}`;} const img=$(who+'-avatar-image');if(img)img.parentElement.style.backgroundColor=profileAvatarColor(data?.palette);
     }
-    review.refresh();
+    renderDeltas(); review.refresh();
   }
   function loadRatings(game) {
     const key = `${game.id}:${game.status}`;
@@ -101,10 +111,6 @@ export function createMemberGame({ document, api, opponentName = async () => nul
       }
       ratingResult=records;
       for (const [who,record] of Object.entries(records)) {
-        const el=$(who+'-rating-delta'), delta=record.after_yar-record.before_yar;
-        const formatted=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(Math.abs(delta));
-        el.textContent=`${delta>0?'+':delta<0?'−':''}${formatted} ЯР`;
-        el.className=`rating-delta ${delta>0?'positive':delta<0?'negative':'neutral'}`; el.hidden=false;
         const start=record[`before_${rankUnit}`];
         if (start!==null) ratingCounts[who].reset(start,rankUnit,true);
       }

@@ -10,16 +10,26 @@ export function choosePuzzle(puzzles,theme,progress,random=Math.random){
  const rating=Number.isFinite(progress.rating)?progress.rating:1000;
  const ordered=[...candidates].sort((a,b)=>Math.abs(a.rating-rating)-Math.abs(b.rating-rating));const near=ordered.slice(0,Math.min(30,ordered.length));return near[Math.min(near.length-1,Math.floor(random()*near.length))];
 }
-export function blankProgress(){return {version:1,ratingBase:1000,rating:1000,history:[]};}
+export function blankProgress(){return {version:1,ratingBase:1000,rating:1000,yarRating:1000,history:[]};}
 // Old snapshots (including offline journals) retain their attempts and active
 // puzzle, but their rating must be replayed against the new starting value.
 export function normalizeProgress(p){
  if(!p || p.version!==1 || !Number.isFinite(p.rating) || !Array.isArray(p.history))return null;
  const history=p.history.filter(x=>x&&typeof x.id==='string'&&typeof x.success==='boolean'&&Number.isFinite(x.at)&&Array.isArray(x.themes));
  const current=p.current&&typeof p.current.id==='string'&&typeof p.current.theme==='string'&&Number.isInteger(p.current.cursor)&&typeof p.current.failed==='boolean'?p.current:null;
- if(p.ratingBase===1000)return {...p,history,current};
+ if(p.ratingBase===1000){
+  if(Number.isFinite(p.yarRating) && history.every(row=>Number.isFinite(row.deltaYar)))return {...p,history,current};
+  // The former puzzle score is Elo. Reconstruct the independent ЯР series
+  // without altering that Elo, its deltas, or the active puzzle.
+  const rebuilt=blankProgress(), deltas=new Map();
+  for(const row of [...history].sort((a,b)=>a.at-b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
+   const entry=recordResult(rebuilt,{id:row.id,rating:Number(row.rating)||1500,themes:row.themes},row.success,row.at);
+   if(entry)deltas.set(row.id,entry.deltaYar);
+  }
+  return {...p,yarRating:rebuilt.yarRating,history:history.map(row=>({...row,deltaYar:deltas.get(row.id)??0})),current};
+ }
  const result=blankProgress();
- for(const row of [...history].sort((a,b)=>a.at-b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))){const entry=recordResult(result,{id:row.id,rating:Number(row.rating)||1500,themes:row.themes},row.success,row.at);if(entry)Object.assign(entry,row,{delta:entry.delta});}
+ for(const row of [...history].sort((a,b)=>a.at-b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))){const entry=recordResult(result,{id:row.id,rating:Number(row.rating)||1500,themes:row.themes},row.success,row.at);if(entry)Object.assign(entry,row,{delta:entry.delta,deltaYar:entry.deltaYar});}
  result.current=current;return result;
 }
 export function loadProgress(storage,key){try{return normalizeProgress(JSON.parse(storage.getItem(key)))||blankProgress()}catch{return blankProgress()}}
@@ -27,7 +37,13 @@ export function recordResult(progress,puzzle,success,now=Date.now()){
  // A replay never changes rating or adds another attempt.
  if(progress.history.some(row=>row.id===puzzle.id))return null;
  const before=progress.rating,expected=1/(1+10**((puzzle.rating-before)/400)),delta=Math.round(32*((success?1:0)-expected));
- progress.rating=Math.max(100,Math.min(3000,before+delta));const entry={id:puzzle.id,success,rating:puzzle.rating,delta:progress.rating-before,at:now,themes:puzzle.themes};progress.history.unshift(entry);return entry;
+ progress.rating=Math.max(100,Math.min(3000,before+delta));
+ const beforeYar=Number.isFinite(progress.yarRating)?progress.yarRating:1000;
+ const expectedYar=1/(1+10**((puzzle.rating-beforeYar)/400));
+ const rawYar=20*((success?1:0)-expectedYar);
+ const deltaYar=Math.sign(rawYar)*Math.round(Math.abs(rawYar));
+ progress.yarRating=Math.max(100,Math.min(3000,beforeYar+deltaYar));
+ const entry={id:puzzle.id,success,rating:puzzle.rating,delta:progress.rating-before,deltaYar:progress.yarRating-beforeYar,at:now,themes:puzzle.themes};progress.history.unshift(entry);return entry;
 }
 export function puzzleStats(progress,days,now=Date.now()){
  const entries=progress.history.filter(x=>!days||x.at>=now-days*86400000),solved=entries.filter(x=>x.success).length;

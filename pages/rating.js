@@ -20,7 +20,7 @@ export function createRatingView(root, client, { showSelf = false, onOpenProfile
   const cache = new Map(), pending = new Map();
   const freshness = 15000;
   let mode = 'overall', sequence = 0, destroyed = false, indicatorFrame = null, onlineNames = null;
-  const scoreUnit=()=>mode==='puzzle'||mode==='clans'?'yar':unit;
+  const scoreUnit=()=>unit;
   const updateUnitLabel=()=>{const label=root.querySelector('.rating-unit');if(label)label.textContent=scoreUnit()==='elo'?'ЭЛО':'ЯР';};
   function updateOnlineIndicators() {
     for (const person of root.querySelectorAll('.rating-person')) {
@@ -130,11 +130,12 @@ export function createRatingView(root, client, { showSelf = false, onOpenProfile
   function render(data, animate = false) {
     if(mode==='clans') {
       avatarRequest++; displayed=data; list.replaceChildren();
-      for(const [i,clan] of data.entries()) {
+      const sorted=[...data].sort((a,b)=>{const x=unit==='elo'?a.rating_elo:a.rating,y=unit==='elo'?b.rating_elo:b.rating;return (x==null)-(y==null)||(x==null?0:Number(y)-Number(x))||String(a.name).localeCompare(String(b.name),'ru')||String(a.id).localeCompare(String(b.id));});
+      for(const [i,clan] of sorted.entries()) {
         const row=root.ownerDocument.createElement('li');row.className='rating-row';
         const place=root.ownerDocument.createElement('span');place.className='rating-place';place.textContent=String(i+1);
         const name=root.ownerDocument.createElement('span');name.className='rating-player';name.textContent=clan.name;
-        const score=root.ownerDocument.createElement('span');score.className='rating-score';score.textContent=clan.rating==null?'—':number.format(clan.rating);
+        const score=root.ownerDocument.createElement('span');score.className='rating-score';const value=unit==='elo'?clan.rating_elo:clan.rating;score.textContent=value==null?'—':number.format(value);
         row.append(place,name,score);list.append(row);
       }
       status.hidden=data.length>0;status.textContent=data.length?'':'Пока нет кланов';return;
@@ -207,15 +208,16 @@ export function createRatingView(root, client, { showSelf = false, onOpenProfile
   }
 
   function formatScore(player) { return player?.[scoreUnit()] == null ? '—' : number.format(Number(player[scoreUnit()])); }
-  function fetchMode(requestedMode) {
-    if (pending.has(requestedMode)) return pending.get(requestedMode).promise;
+  function fetchMode(requestedMode, requestedUnit) {
+    const cacheKey=`${requestedMode}:${requestedUnit}`;
+    if (pending.has(cacheKey)) return pending.get(cacheKey).promise;
     const controller = new AbortController();
     let timer;
     const promise = (async () => {
       try {
         // Install the in-flight entry before a client can synchronously throw.
         await Promise.resolve();
-        const call = requestedMode==='clans' ? client.rpc('social_clans_snapshot',{p_search:''}) : requestedMode==='puzzle' ? client.rpc('puzzle_leaderboard') : client.rpc('rank_leaderboard', { p_mode:requestedMode });
+        const call = requestedMode==='clans' ? client.rpc('social_clans_snapshot',{p_search:''}) : client.rpc('rank_leaderboard_unit', { p_mode:requestedMode, p_unit:requestedUnit });
         const query = typeof call?.abortSignal === 'function' ? call.abortSignal(controller.signal) : call;
         const timeout = new Promise((_, reject) => {
           timer = win.setTimeout(() => { controller.abort(); reject(new Error('timeout')); }, 10000);
@@ -223,22 +225,22 @@ export function createRatingView(root, client, { showSelf = false, onOpenProfile
         const result = await Promise.race([query, timeout]);
         const error=result.error,data=requestedMode==='clans'?result.data?.clans:result.data;
         if (error || !Array.isArray(data)) throw error || new Error('Invalid response');
-        if (!destroyed) cache.set(requestedMode, { data, at:Date.now() });
+        if (!destroyed) cache.set(cacheKey, { data, at:Date.now() });
         return data;
       } finally {
         win.clearTimeout(timer);
-        pending.delete(requestedMode);
+        pending.delete(cacheKey);
       }
     })();
-    pending.set(requestedMode, { promise, controller });
+    pending.set(cacheKey, { promise, controller });
     return promise;
   }
 
-  async function refreshSelf(requestedMode, request) {
+  async function refreshSelf(requestedMode, requestedUnit, request) {
     if (!showSelf || !self) return;
     if(requestedMode==='clans'){self.hidden=true;return;}
     try {
-      const { data, error } = await (requestedMode==='puzzle' ? client.rpc('puzzle_my_position') : client.rpc('rank_my_position', { p_mode:requestedMode }));
+      const { data, error } = await client.rpc('rank_my_position_unit', { p_mode:requestedMode, p_unit:requestedUnit });
       if (destroyed || request !== sequence) return;
       if (error || !Array.isArray(data) || !data[0]) { if (selfMode !== requestedMode) self.hidden = true; return; }
       const player = data[0], selfScore = self.querySelector('.rating-self-score'), previousName = ownName; ownName = player.username; self.dataset.profileName=String(player.username ?? ''); self.querySelector('.rating-person').dataset.profileName=String(player.username ?? ''); ownPlayer = player; selfMode = requestedMode;
@@ -262,10 +264,10 @@ export function createRatingView(root, client, { showSelf = false, onOpenProfile
   }
   async function refresh({ force = false } = {}) {
     beginMotion();
-    const request = ++sequence, requestedMode = mode;
+    const request = ++sequence, requestedMode = mode, requestedUnit = unit;
     const column=root.querySelector('.rating-columns span:nth-child(2)');if(column)column.textContent=mode==='clans'?'Клан':'Игрок';
-    const cached = cache.get(requestedMode);
-    void refreshSelf(requestedMode, request);
+    const cached = cache.get(`${requestedMode}:${requestedUnit}`);
+    void refreshSelf(requestedMode, requestedUnit, request);
     retry.hidden = true;
     if (cached && !(force && displayedMode === requestedMode && displayed === cached.data)) { render(cached.data, true); displayedMode = requestedMode; }
     if (!force && cached && Date.now() - cached.at < freshness) {
@@ -277,7 +279,7 @@ export function createRatingView(root, client, { showSelf = false, onOpenProfile
     // collapsing and expanding the board. They are replaced atomically.
     if (!cached && !displayed) { status.hidden = false; status.textContent = ''; status.setAttribute('aria-label','Загрузка'); }
     try {
-      const data = await fetchMode(requestedMode);
+      const data = await fetchMode(requestedMode, requestedUnit);
       if (destroyed || request !== sequence) return;
       // A stale cache refresh must not replace identical rows after their
       // entrance animation has started (which causes an obvious flash).
@@ -322,11 +324,11 @@ export function createRatingView(root, client, { showSelf = false, onOpenProfile
       clearMotion(); unit = next;
       for (const el of root.querySelectorAll('.rating-score,.rating-self-score')) visualScores.delete(el);
       updateUnitLabel();
-      if (displayed) render(displayed);
-      if (ownPlayer && self && !self.hidden) {
-        const score=self.querySelector('.rating-self-score'); score.textContent=formatScore(ownPlayer);
-        if (ownPlayer[scoreUnit()] != null && Number.isFinite(Number(ownPlayer[scoreUnit()]))) visualScores.set(score,Number(ownPlayer[scoreUnit()]));
-      }
+      // Order, top-100 membership and own place can all differ by unit.
+      // Never relabel stale ЯР rows as Эло while the server loads.
+      displayed = null; displayedMode = null; ownPlayer = null; selfMode = null;
+      list.replaceChildren(); if (self) self.hidden = true;
+      void refresh();
     },
     show() {
       root.classList.remove('rating-enter'); void root.offsetWidth; root.classList.add('rating-enter');

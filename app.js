@@ -44,8 +44,10 @@ function applyRankUnit(value) {
   const swap=$('rank-unit-swap');
   if (swap) swap.setAttribute('aria-label', rankUnit === 'yar' ? 'Показаны Яры. Переключить на Эло' : 'Показано Эло. Переключить на Яры');
   ratingView?.setUnit(rankUnit);
+  profileView?.setUnit(rankUnit);
+  socialView?.setUnit(rankUnit);
   $('member-game-frame')?.contentWindow?.postMessage({ type:'shahmat-rank-unit', value:rankUnit }, window.location.origin);
-  $('puzzles-frame')?.contentWindow?.postMessage({ type:'shahmat-rank-unit', value:rankUnit }, window.location.origin);
+  for (const id of ['puzzles-frame','watch-frame','archive-frame']) $(id)?.contentWindow?.postMessage({ type:'shahmat-rank-unit', value:rankUnit }, window.location.origin);
 }
 const paletteNames = { monochrome:'Монохром', gray:'Графит', forest:'Лес', atelier:'Шахматный кабинет', wood:'Тёплое дерево', earth:'Сосновый бор', ocean:'Морская глубина', amber:'Янтарь', lavender:'Лаванда', sand:'Песчаный' };
 function updateProfileAppearance() {
@@ -318,7 +320,7 @@ async function loadView(name) {
     $('page-content').insertAdjacentHTML('beforeend', html);
     if (name === 'home') void import('./pages/home-particles.js').then(({createHomeParticles}) => { const home=$('dashboard-home'); if(home&&!home.dataset.particlesReady) { home.dataset.particlesReady='true'; createHomeParticles(home); } }).catch(()=>{});
     if (name === 'rating') { ratingView = createRatingView($('page-rating'), supabase, { showSelf:true, onOpenProfile:openOtherProfile }); ratingView.setUnit(rankUnit); ratingView.setOnlineNames(onlineNames); }
-    if (key === 'social') socialView=socialModule.createSocialView($('page-social'),supabase,{onOpenProfile:openOtherProfile,onChallenge:name=>challenges?.send(name),ownName:()=>profile?.username});
+    if (key === 'social') {socialView=socialModule.createSocialView($('page-social'),supabase,{onOpenProfile:openOtherProfile,onChallenge:name=>challenges?.send(name),ownName:()=>profile?.username});socialView.setUnit(rankUnit);}
     if (name === 'settings') { applyPalette(selectedPalette); applyRankUnit(rankUnit); window.dispatchEvent(new Event('shahmat-piece-set')); emailPreferences=createEmailPreferences($('page-settings'),supabase,()=>onlineUser); }
     if (name === 'profile') {
       updateProfileAppearance();
@@ -326,6 +328,7 @@ async function loadView(name) {
         profile = updated; if (onlineUser) void startOnline(onlineUser, updated.username); ratingView?.invalidate?.();
         for (const id of ['member-game-frame','bot-game-frame']) $(id)?.contentWindow?.postMessage({type:'shahmat-profile-updated',username:updated.username,avatar:media.avatar}, window.location.origin);
       } });
+      profileView.setUnit(rankUnit);
     }
     if (name === 'game' || name === 'bot' || name === 'watch' || name === 'archive' || name === 'puzzles') {
       const frame = $(({game:'member-game-frame',bot:'bot-game-frame',watch:'watch-frame',archive:'archive-frame',puzzles:'puzzles-frame'})[name]);
