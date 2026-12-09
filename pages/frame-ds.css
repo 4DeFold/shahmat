@@ -1,0 +1,111 @@
+/* Design system v2 for board documents (game, bot, puzzles, watch, archive, /play).
+   Loaded last; geometry, type and states only — colours still come from the
+   account palette that the shell sends into the frame. */
+@font-face { font-family: 'Charis SIL'; src: url('/fonts/charis-sil-latin-400-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Charis SIL'; src: url('/fonts/charis-sil-cyrillic-400-normal.woff2') format('woff2'); font-display: swap; unicode-range: U+0400-052F; }
+@font-face { font-family: 'Playfair Display'; src: url('/fonts/playfair-display-latin-400-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Playfair Display'; src: url('/fonts/playfair-display-cyrillic-400-normal.woff2') format('woff2'); font-display: swap; unicode-range: U+0400-052F; }
+@font-face { font-family: 'Geist'; src: url('/fonts/geist-sans-variable.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+
+:root {
+  --font-display: 'Playfair Display', Playfair, 'Geist', Georgia, serif;
+  --font-text: 'Charis SIL', 'Geist', Georgia, serif;
+  --font-ui: 'Geist', system-ui, sans-serif;
+  --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px; --radius-xl: 24px; --radius-pill: 999px;
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --dur-fast: 150ms; --dur-base: 240ms;
+  --shadow-sm: 0 1px 2px rgb(20 20 19 / .05);
+  --shadow-md: 0 1px 2px rgb(20 20 19 / .04), 0 8px 24px -8px rgb(20 20 19 / .10);
+  --shadow-lg: 0 2px 4px rgb(20 20 19 / .04), 0 24px 56px -16px rgb(20 20 19 / .18);
+  --muted: color-mix(in srgb, var(--ink) 62%, var(--bg));
+  font-family: var(--font-text);
+}
+body { font-family: var(--font-text); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+html:root :is(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+html:root button:disabled { cursor: not-allowed; }
+html:root h1 { font-family: var(--font-display); font-weight: 400; letter-spacing: -.03em; }
+
+/* Micro labels: one size, one face, one tracking. */
+html:root :is(.rail-label, .moves-header, .puzzle-kicker, .puzzle-rail-info, .puzzle-theme-number, .puzzle-moves h2) { font: 500 12px/1.3 var(--font-ui); letter-spacing: .08em; color: var(--muted); }
+html:root .clock span { font: 500 12px/1.2 var(--font-ui); letter-spacing: .02em; }
+html:root .player-row strong { font: 500 14px/1.3 var(--font-ui); }
+html:root .player-row small { font: 400 12px/1.3 var(--font-ui); }
+html:root .game-status, html:root .new-game-countdown { font-size: 13px; line-height: 1.5; }
+
+/* Rail surfaces and controls. */
+html:root .clock { border-radius: var(--radius-md); }
+html:root .mode-list { gap: 8px; }
+html:root .mode-option { border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: none; transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
+@media (hover: hover) { html:root .mode-option:hover:not(:has(input:disabled)) { transform: translateY(-1px); border-color: color-mix(in srgb, var(--ink) 32%, transparent); box-shadow: var(--shadow-sm); } }
+html:root .mode-option:active:not(:has(input:disabled)) { transform: scale(.985); box-shadow: none; }
+html:root .mode-option:has(input:checked) { box-shadow: var(--shadow-sm); }
+html:root .mode-option strong { font: 500 14px/1.2 var(--font-ui); }
+html:root .mode-option small { font: 400 12px/1.2 var(--font-ui); font-variant-numeric: tabular-nums; }
+html:root .new-game, html:root .puzzle-primary, html:root .bot-play { border-radius: var(--radius-pill); font: 500 15px/1 var(--font-ui); transition: background-color var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+html:root .new-game { min-height: 48px; padding: 12px 20px; }
+html:root .new-game:hover { opacity: 1; background: color-mix(in srgb, var(--control) 84%, var(--bg)); }
+html:root .new-game:active, html:root .puzzle-primary:active, html:root .bot-play:active { transform: scale(.985); }
+html:root .cancel-search { border-radius: var(--radius-pill); font: 500 14px/1 var(--font-ui); }
+html:root .status-card { border-radius: var(--radius-md); }
+html:root .moves { border-top-color: var(--line); }
+html:root .board-frame { border-radius: var(--radius-sm); box-shadow: var(--shadow-lg); }
+html:root .avatar { border-radius: var(--radius-sm); }
+
+/* Archive. */
+html:root .archive-stats h1 { font: 400 clamp(36px, 3.6vw, 52px)/1.05 var(--font-display); letter-spacing: -.03em; }
+html:root .archive-stats-header p, html:root #archive-stats-status { font: 400 14px/1.5 var(--font-text); }
+html:root .archive-stats-grid { gap: 12px; margin-top: 24px; }
+html:root .archive-stats-grid div { padding: 16px; border-radius: var(--radius-md); background: var(--surface-alt); }
+html:root .archive-stats-grid dt { font: 500 12px/1.3 var(--font-ui); letter-spacing: .02em; }
+html:root .archive-stats-grid dd { margin-top: 8px; font: 500 clamp(20px, 2vw, 28px)/1 var(--font-ui); letter-spacing: -.02em; }
+html:root .archive-modes { gap: 4px; }
+html:root .archive-modes button, html:root .archive-back, html:root .archive-more { min-height: 44px; padding: 10px 14px; border-radius: var(--radius-md); font: 500 14px/1.2 var(--font-ui); }
+html:root .archive-modes button:not([aria-pressed='true']) { border-color: transparent; background: transparent; }
+@media (hover: hover) { html:root .archive-modes button:not([aria-pressed='true']):hover { background: color-mix(in srgb, var(--ink) 6%, transparent); } }
+html:root .archive-mini { border-radius: var(--radius-sm); overflow: hidden; box-shadow: var(--shadow-md); }
+html:root .archive-card strong { font: 500 14px/1.3 var(--font-ui); }
+html:root #archive-status { font: 400 15px/1.5 var(--font-text); }
+
+/* Puzzles. */
+html:root :is(.puzzle-status-card, .puzzle-theme-card, .puzzle-stat, .puzzle-history-card) { border-radius: var(--radius-md); }
+html:root .puzzle-stat span { font: 500 12px/1.3 var(--font-ui); }
+html:root .puzzle-primary { padding: 14px 20px; }
+html:root .puzzle-source { font: 400 12px/1.4 var(--font-ui); }
+
+/* Watch. */
+html:root .watch-tabs button { font-weight: 500; }
+html:root .watch-empty p { border-radius: var(--radius-pill); font: 400 15px/1.4 var(--font-text); }
+
+/* Bot. */
+html:root .bot-play { min-height: 52px; padding: 0 22px; }
+html:root .mini-label { border-radius: var(--radius-sm); font-family: var(--font-ui); }
+
+
+/* Lobby cards. */
+html:root .lobby-card { border-radius: var(--radius-lg); border-color: var(--line); box-shadow: var(--shadow-sm); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { html:root .lobby-card:hover { border-color: color-mix(in srgb, var(--ink) 30%, transparent); box-shadow: var(--shadow-md); } }
+html:root .kind-card strong, html:root .choice-card strong { font-family: var(--font-display); font-weight: 400; letter-spacing: -.02em; }
+html:root .lobby-back, html:root .lobby-change { min-height: 40px; border-radius: var(--radius-pill); font: 500 14px/1 var(--font-ui); }
+
+/* Puzzle rail: same navigation language as the account rail. */
+html:root .puzzle-nav { gap: 2px; }
+html:root .puzzle-nav button { min-height: 40px; padding: 8px 12px; border-radius: var(--radius-md); font: 400 14px/1.2 var(--font-ui); }
+html:root .puzzle-nav button[aria-current=page] { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); }
+html:root .puzzle-tools { gap: 8px; }
+html:root .puzzle-tools button { min-height: 44px; padding: 10px 14px; border-radius: var(--radius-md); font: 500 14px/1.2 var(--font-ui); }
+@media (hover: hover) {
+  html:root .puzzle-nav button:not([aria-current]):hover, html:root .puzzle-tools button:not(:disabled):hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+  html:root .puzzle-primary:hover { background: color-mix(in srgb, var(--control) 84%, var(--bg)); color: var(--control-ink); }
+}
+html:root .puzzle-move-controls button { border-radius: var(--radius-sm); }
+
+@media (max-width: 700px) {
+  html:root .archive-modes button { padding: 10px 4px; text-align: center; font-size: 12px; }
+  html:root .mode-option span { min-height: 40px; }
+  html:root .new-game { min-height: 44px; }
+}
+@media (max-width: 450px) { html:root .archive-stats-grid div { padding: 10px; } html:root .archive-stats-grid { gap: 6px; } }
+@media (prefers-reduced-motion: reduce) {
+  html:root .mode-option, html:root .new-game, html:root .puzzle-primary, html:root .bot-play, html:root .archive-modes button { transition: none; }
+  html:root .mode-option:hover:not(:has(input:disabled)) { transform: none; }
+}

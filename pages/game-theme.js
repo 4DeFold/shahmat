@@ -23,7 +23,7 @@ function selectedTheme() {
 function apply() {
   const theme = selectedTheme() || (system.matches ? 'dark' : 'light');
   document.documentElement.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#111111' : '#f7f7f5');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#141413' : '#fafaf8');
 }
 apply();
 system.addEventListener('change', apply);

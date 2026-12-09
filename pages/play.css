@@ -3,21 +3,21 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 :root {
-  color-scheme: light; --bg: #f7f7f5; --ink: #1d1d1b; --muted: #777773; --line: #dededb;
-  --surface: #eeeeeb; --surface-alt: #fff; --control: #1d1d1b; --control-ink: #fff;
-  --board-light: #e6e6e1; --board-dark: #93948f; --board-frame: #282827;
-  background: var(--bg); color: var(--ink); font-family: Arial, sans-serif;
+  color-scheme: light; --bg: #fafaf8; --ink: #141413; --muted: #66655f; --line: #e4e3df;
+  --surface: #f3f2ef; --surface-alt: #fdfdfb; --control: #141413; --control-ink: #fafaf8;
+  --board-light: #ecebe7; --board-dark: #a3a29c; --board-frame: #2a2a28;
+  background: var(--bg); color: var(--ink); font-family: var(--font-ui);
 }
 :root[data-theme='dark'] {
-  color-scheme: dark; --bg: #111; --ink: #f1f1ef; --muted: #a2a29e; --line: #353535;
-  --surface: #202020; --surface-alt: #282828; --control: #f1f1ef; --control-ink: #171717;
-  --board-light: #deded9; --board-dark: #989994; --board-frame: #313131;
+  color-scheme: dark; --bg: #141413; --ink: #ededea; --muted: #9a9993; --line: #31302d;
+  --surface: #1c1c1a; --surface-alt: #222220; --control: #ededea; --control-ink: #141413;
+  --board-light: #d9d8d3; --board-dark: #8f8e88; --board-frame: #2e2e2b;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    color-scheme: dark; --bg: #111; --ink: #f1f1ef; --muted: #a2a29e; --line: #353535;
-    --surface: #202020; --surface-alt: #282828; --control: #f1f1ef; --control-ink: #171717;
-    --board-light: #deded9; --board-dark: #989994; --board-frame: #313131;
+    color-scheme: dark; --bg: #141413; --ink: #ededea; --muted: #9a9993; --line: #31302d;
+    --surface: #1c1c1a; --surface-alt: #222220; --control: #ededea; --control-ink: #141413;
+    --board-light: #d9d8d3; --board-dark: #8f8e88; --board-frame: #2e2e2b;
   }
 }
 body { margin: 0; background: var(--bg); }
@@ -26,13 +26,13 @@ button { font: inherit; cursor: pointer; }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; z-index: 4; }
 .game-shell { max-width: 1320px; margin: auto; padding: 32px clamp(20px, 5vw, 70px) 70px; }
 .game-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 24px; }
-.brand { text-decoration: none; font: 28px/1.2 Playfair, Georgia, serif; letter-spacing: -.04em; }
+.brand { text-decoration: none; font: 28px/1.2 Playfair, 'Geist', Georgia, serif; letter-spacing: -.04em; }
 .brand span { background: var(--ink); color: var(--bg); }
 .back { font-size: 13px; text-decoration: none; padding: 10px 0 10px 10px; color: var(--muted); }
 .back:hover { color: var(--ink); }
 .game-layout { display: grid; grid-template-columns: minmax(0, 680px) minmax(250px, 300px); gap: clamp(36px, 6vw, 80px); align-items: start; justify-content: center; padding-top: 45px; }
 .game-heading { margin-bottom: 22px; }
-h1 { font: 400 clamp(32px, 4vw, 48px)/1.1 Playfair, Georgia, serif; letter-spacing: -.035em; margin: 0; }
+h1 { font: 400 clamp(32px, 4vw, 48px)/1.1 Playfair, 'Geist', Georgia, serif; letter-spacing: -.035em; margin: 0; }
 h1 span { color: var(--muted); }
 .player-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
 .avatar { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--line); background: var(--surface-alt); border-radius: 8px; }
@@ -131,7 +131,7 @@ body.demo-page .status-card::before { content: ''; position: absolute; inset: 0;
 .player-info .player-name-line { display:flex; align-items:baseline; gap:5px; min-width:0; }
 .player-info .player-name-line strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .player-info small { display:inline; margin:0; white-space:nowrap; }
-.captured-pieces { display:flex; align-items:center; min-width:0; height:100%; overflow:hidden; font:600 12px system-ui,sans-serif; opacity:.8; }
+.captured-pieces { display:flex; align-items:center; min-width:0; height:100%; overflow:hidden; font:600 12px var(--font-ui); opacity:.8; }
 .captured-pieces img { width:18px; height:18px; object-fit:contain; margin-right:-6px; flex:none; }
 .captured-pieces span { margin-left:8px; }
 .player-info { height:40px; align-self:center; grid-template-rows:minmax(0,1fr) minmax(0,1fr); }

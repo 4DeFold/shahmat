@@ -19,12 +19,12 @@
 .mini-square img { position:absolute; inset:0; width:100%; height:100%; transition:opacity .48s ease; }
 .mini-label { transition:opacity .48s ease; }
 .demo-clearing .mini-square img, .demo-clearing .mini-label { opacity:0; }
-.mini-label { position:absolute; left:50%; top:calc(100% + 5px); transform:translateX(-50%); white-space:nowrap; padding:3px 5px; color:var(--ink); background:var(--surface-alt); border:1px solid var(--line); border-radius:3px; font:700 8px/1 Arial,sans-serif; }
+.mini-label { position:absolute; left:50%; top:calc(100% + 5px); transform:translateX(-50%); white-space:nowrap; padding:3px 5px; color:var(--ink); background:var(--surface-alt); border:1px solid var(--line); border-radius:3px; font:700 8px/1 var(--font-ui); }
 .bot-selector { grid-row:2; width:100%; display:grid; grid-template-columns:clamp(72px,10vw,120px) minmax(0,1fr) clamp(72px,10vw,120px); gap:12px; align-items:center; text-align:center; z-index:4; }
-.bot-arrow { width:100%; height:72px; border:0; border-radius:0; color:var(--ink); background:transparent; font:30px/1 Arial,sans-serif; transition:opacity .25s ease,transform .25s ease; }
+.bot-arrow { width:100%; height:72px; border:0; border-radius:0; color:var(--ink); background:transparent; font:30px/1 var(--font-ui); transition:opacity .25s ease,transform .25s ease; }
 @media (hover:hover) { .bot-arrow:hover:not(:disabled) { transform:scale(1.1); } }
 .bot-arrow:disabled { opacity:.2; cursor:default; }
-.bot-title h1 { font:400 clamp(30px,4vw,50px)/1.1 Playfair,Georgia,serif; margin:0; }
+.bot-title h1 { font:400 clamp(30px,4vw,50px)/1.1 Playfair, 'Geist', Georgia,serif; margin:0; }
 .bot-play { grid-row:3; display:flex; align-items:center; justify-content:space-between; gap:60px; min-width:210px; min-height:50px; padding:0 18px; border:0; border-radius:6px; background:var(--control); color:var(--control-ink); font-weight:700; font-size:13px; z-index:4; transition:transform .25s ease,opacity .25s ease; }
 @media (hover:hover) { .bot-play:hover { transform:translateY(-3px); } }.bot-play:disabled { opacity:.5; cursor:wait; }
 .bot-board-wrap { width:min(100%, 680px, calc(100dvh - 124px)); opacity:0; visibility:hidden; pointer-events:none; transition:opacity .6s ease, visibility 0s linear .6s; }
@@ -69,7 +69,7 @@
 /* Child elements run the same entrance choreography on return and on tab entry. */
 .bot-shell[data-phase=choose] .bot-showcase { transition:none; }
 
-.bot-showcase {grid-template-rows:minmax(0,1fr) auto auto auto}.bot-selector{grid-row:2}.bot-completed{grid-row:3;color:var(--accent);font:600 14px system-ui,sans-serif;animation:bot-completed-in .45s ease both}.bot-play{grid-row:4}@keyframes bot-completed-in{from{opacity:0;transform:translateY(7px);filter:blur(3px)}to{opacity:1;transform:none;filter:blur(0)}}@media(prefers-reduced-motion:reduce){.bot-completed{animation:none}}
+.bot-showcase {grid-template-rows:minmax(0,1fr) auto auto auto}.bot-selector{grid-row:2}.bot-completed{grid-row:3;color:var(--accent);font:600 14px var(--font-ui);animation:bot-completed-in .45s ease both}.bot-play{grid-row:4}@keyframes bot-completed-in{from{opacity:0;transform:translateY(7px);filter:blur(3px)}to{opacity:1;transform:none;filter:blur(0)}}@media(prefers-reduced-motion:reduce){.bot-completed{animation:none}}
 
 /* Give the game board the available width on phones, as in rated play. */
 @media (max-width:700px) {
@@ -98,7 +98,7 @@
  #bot-app .bot-board-wrap .avatar { width:36px; height:36px; }
 }
 
-.bot-locked,.bot-suspended { margin:8px 0 0; color:var(--muted); font:600 12px/1.35 system-ui,sans-serif; }
+.bot-locked,.bot-suspended { margin:8px 0 0; color:var(--muted); font:600 12px/1.35 var(--font-ui); }
 .bot-suspended { font-weight:400; }
 .bot-play:disabled { cursor:not-allowed; }
 .level-locked .hero-piece { filter:grayscale(1); opacity:.55; }
