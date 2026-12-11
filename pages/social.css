@@ -5,3 +5,23 @@
 .social-presence{display:flex;align-items:center;gap:6px;margin-top:4px;font:13px/1.4 Arial,sans-serif;opacity:.65}.social-presence.is-online{color:#319263;opacity:1}.social-online-dot{width:7px;height:7px;border-radius:50%;background:#34b879;box-shadow:0 0 0 3px #34b87925}.social-game{display:flex;align-items:center;gap:12px;margin-top:10px}.social-mini-board{display:grid;grid-template-columns:repeat(8,1fr);width:104px;min-width:104px;aspect-ratio:1;border:1px solid var(--line);overflow:hidden}.social-mini-square{display:grid;place-items:center}.social-mini-square.light{background:var(--board-light,#e8dcc6)}.social-mini-square.dark{background:var(--board-dark,#a68a70)}.social-mini-square img{width:100%;height:100%;object-fit:contain}.social-game-info{display:grid;gap:4px;font:13px/1.35 Arial,sans-serif}.social-game-info span{opacity:.65}.social-row:has(.social-game){align-items:start}.social-row:has(.social-game) .social-actions{padding-top:4px}
 .social-own-title{font:400 clamp(28px,4vw,40px)/1.1 'Playfair Display',Georgia,serif;margin:0 0 10px;overflow-wrap:anywhere}.social-clans [hidden]{display:none}.social-own-title+.social-note{margin-top:0}
 @media(max-width:500px){.social-page[data-view=friends] .social-heading{flex-direction:row;align-items:center}}
+
+/* Player portraits use the same palette-backed knight/custom image as rankings. */
+.social-avatar{flex:none;display:block;width:46px;height:46px;object-fit:contain;border:1px solid var(--line);border-radius:0;background:var(--surface-raised)}
+.social-avatar.has-custom-avatar{object-fit:cover;padding:0}
+.social-avatar-button{flex:none;border:0;background:transparent;padding:0;cursor:pointer;border-radius:0}
+.social-avatar-button:focus-visible,.clan-choice input:focus-visible+span{outline:3px solid var(--accent);outline-offset:3px}
+.clan-emblem{width:clamp(148px,24vw,224px);aspect-ratio:1;display:grid;place-items:center;border-radius:0;margin:0 0 26px;overflow:hidden;box-shadow:0 10px 26px #0002}
+.clan-emblem img{width:84%;height:84%;object-fit:contain;display:block}
+.clan-appearance-preview{width:144px;margin:0}
+.clan-choices{display:flex;gap:8px;flex-wrap:wrap;border:0;padding:0;margin:0}
+.clan-choices legend{font:600 11px/1.4 Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px}
+.clan-choice{cursor:pointer}.clan-choice input{position:absolute;opacity:0;pointer-events:none}.clan-choice span{display:grid;place-items:center;width:54px;height:54px;border:2px solid transparent;background:var(--surface);border-radius:8px}.clan-choice input:checked+span{border-color:var(--accent);box-shadow:0 0 0 2px var(--surface-raised),0 0 0 3px var(--accent)}.clan-choice img{width:45px;height:45px;object-fit:contain}.clan-choice .clan-color{width:42px;height:42px;border-radius:50%;border:1px solid #0002}
+@media(max-width:520px){.social-avatar{width:38px;height:38px}.social-row{gap:10px}.clan-emblem{width:144px}}
+
+/* Match the leaderboard's compact vertical spacing while leaving room for long names and games. */
+.social-row{min-height:54px;padding-block:3px}
+.social-row-main .social-meta{display:inline;margin:0}
+.social-row-main .social-presence{display:inline-flex;margin:0 0 0 8px}
+.social-row-main .social-name+.social-presence{margin-left:0}
+@media(max-width:700px){.social-row{min-height:46px}.social-avatar{width:38px;height:38px}}

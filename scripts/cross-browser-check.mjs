@@ -47,8 +47,8 @@ for(const name of requested){
     Math.random=()=>.1;
     // Exercise the Safari-compatible UUID fallback, not just the native API.
     Object.defineProperty(Crypto.prototype,'randomUUID',{value:undefined,configurable:true});
-    // Deterministic UCI fixture; real Stockfish is exercised separately.
-    window.Worker=class{postMessage(m){if(m==='uci')setTimeout(()=>this.onmessage?.({data:'uciok'}),0);if(m==='isready')setTimeout(()=>this.onmessage?.({data:'readyok'}),0);if(m.startsWith('go '))setTimeout(()=>this.onmessage?.({data:'bestmove e7e5'}),0);}terminate(){}};
+    // Deterministic engine fixtures; the real worker is exercised separately.
+    window.Worker=class{postMessage(m){if(m && typeof m==='object'){setTimeout(()=>this.onmessage?.({data:{line:['e7e5'],cp:0}}),0);return}if(m==='uci')setTimeout(()=>this.onmessage?.({data:'uciok'}),0);if(m==='isready')setTimeout(()=>this.onmessage?.({data:'readyok'}),0);if(typeof m==='string'&&m.startsWith('go '))setTimeout(()=>this.onmessage?.({data:'bestmove e7e5'}),0);}terminate(){}};
    },session);
    await page.route('https://eswyxbyddkajysogtglp.supabase.co/**',route=>{
     const p=new URL(route.request().url()).pathname, method=route.request().method();
@@ -59,8 +59,8 @@ for(const name of requested){
     if(p.endsWith('/play_lobby_online_counts'))return fulfill({json:[{game_kind:'rated',mode:'blitz',time_control:'3',online:7}]});
     if(p.endsWith('/play_demo_games'))return fulfill({json:[{moves:['f3','e5','g4','Qh4#']}]});
     if(p.endsWith('/profile_public'))return fulfill({json:{username:route.request().postDataJSON().p_name,bio:'Hello',palette:'forest',theme:'light',ratings:{overall:1100},games:{bot:1}}});
-    if(p.endsWith('/rank_leaderboard'))return fulfill({json:[{username:'Alice',yar:1100,elo:1000},{username:'Bob',yar:1000,elo:1000}]});
-    if(p.endsWith('/rank_my_position'))return fulfill({json:[{username:'Alice',yar:1100,elo:1000,place:1}]});
+    if(p.endsWith('/rank_leaderboard_unit'))return fulfill({json:[{username:'Alice',yar:1100,elo:1000},{username:'Bob',yar:1000,elo:1000}]});
+    if(p.endsWith('/rank_my_position_unit'))return fulfill({json:[{username:'Alice',yar:1100,elo:1000,place:1}]});
     if(p.endsWith('/profile_piece_sets'))return fulfill({json:[{username:'Bob',piece_set:'chessnut'}]});
     if(p.endsWith('/my_archive_stats'))return fulfill({json:{bullet:2,blitz:16,rapid:4,classical:1,bot:1}});
     if(p.endsWith('/my_archive_all'))return fulfill({json:[{id:'a',mode:'bot',level:1,my_color:'w',moves:['e4','e5'],result:'draw'}]});

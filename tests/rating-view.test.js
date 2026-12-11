@@ -144,3 +144,32 @@ test('late ЯР request cannot replace the chosen Elo ranking or place',async()=
  for(const p of pending.filter(p=>p.args.p_unit==='yar'))p.resolve({data:p.fn==='rank_my_position_unit'?[{username:'Me',yar:1100,elo:900,place:1}]:[{username:'Me',yar:1100,elo:900}]});await initial;await tick();
  assert.deepEqual([...root.querySelectorAll('.rating-player')].map(x=>x.textContent),['Other','Me']);assert.equal(root.querySelector('.rating-self-place').textContent,'2');assert.equal(root.querySelector('.rating-unit').textContent,'ЭЛО');view.destroy();dom.window.close();
 });
+
+test('clan leaderboard displays the saved queen and palette, with a safe default',async()=>{
+ const dom=new JSDOM(html,{pretendToBeVisual:true}),root=dom.window.document.querySelector('#page-rating');
+ const client={async rpc(name,args){if(name==='social_clans_snapshot')return {data:{clans:[{id:'one',name:'First',rating:1500},{id:'two',name:'Second',rating:1200}]}};if(name==='social_clan_detail')return args.p_clan==='one'?{data:{avatar_piece_set:'fantasy',avatar_palette:'forest'}}:{error:'offline'};return {data:[]}}};
+ const view=createRatingView(root,client);await view.refresh();root.querySelector('[data-rating-mode=clans]').click();await tick();await tick();
+ const avatars=root.querySelectorAll('.clan-list-avatar');assert.equal(avatars.length,2);assert.equal(avatars[0].querySelector('img').getAttribute('src'),'/pieces/fantasy/wQ.svg');assert.equal(avatars[0].style.backgroundColor,'rgb(118, 150, 86)');assert.equal(avatars[1].querySelector('img').getAttribute('src'),'/pieces/cburnett/wQ.svg');assert.ok(avatars[0].querySelector('img').hasAttribute('data-piece-fixed'));
+ view.destroy();dom.window.close();
+});
+
+test('own clan appears below the clan ranking and both rows open its profile',async()=>{
+ const dom=new JSDOM(html,{pretendToBeVisual:true}),root=dom.window.document.querySelector('#page-rating'),opened=[];
+ const clans=[{id:'a',name:'Alpha',rating:1200,rating_elo:1800},{id:'b',name:'Beta',rating:1500,rating_elo:900}];let myClan='a';
+ const client={async rpc(name){if(name==='social_clans_snapshot')return {data:{clans:clans.map(c=>({...c})),my_clan:myClan}};if(name==='social_clan_detail')return {data:{avatar_piece_set:'fantasy',avatar_palette:'forest'}};if(name==='rank_leaderboard_unit')return {data:[{username:'Player',yar:1000}]};if(name==='rank_my_position_unit')return {data:[{username:'Player',yar:1000,place:5}]};return {data:[]}}};
+ const view=createRatingView(root,client,{showSelf:true,onOpenClan:id=>opened.push(id)});await view.refresh();await tick();root.querySelector('[data-rating-mode=clans]').click();await tick();await tick();
+ const own=root.querySelector('.rating-clan-self');assert.equal(own.hidden,false);assert.equal(root.querySelector('.rating-self:not(.rating-clan-self)').hidden,true);assert.equal(own.querySelector('.rating-self-name').textContent,'Alpha');assert.equal(own.querySelector('.rating-self-place').textContent,'2');assert.equal(own.querySelector('.rating-self-score').textContent.replace(/\s/g,''),'1200');assert.equal(own.querySelector('img').getAttribute('src'),'/pieces/fantasy/wQ.svg');assert.ok(root.querySelector('[data-clan-id="a"].rating-row-self'));
+ root.querySelector('[data-clan-id="b"]').click();root.querySelector('[data-clan-id="a"]').dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));own.click();assert.deepEqual(opened,['b','a','a']);
+ view.setUnit('elo');await tick();await tick();assert.equal(own.querySelector('.rating-self-place').textContent,'1');assert.equal(own.querySelector('.rating-self-score').textContent.replace(/\s/g,''),'1800');
+ myClan=null;await view.refresh({force:true});assert.equal(own.hidden,true);root.querySelector('[data-rating-mode=overall]').click();await tick();assert.equal(own.hidden,true);assert.equal(root.querySelector('.rating-self:not(.rating-clan-self)').hidden,false);view.destroy();dom.window.close();
+});
+
+test('clan names and scores use the shared rating animation and respect reduced motion',async()=>{
+ for(const reduced of [false,true]){
+  const dom=new JSDOM(html,{pretendToBeVisual:true}),win=dom.window,root=win.document.querySelector('#page-rating');
+  win.matchMedia=()=>({matches:reduced,addEventListener(){},removeEventListener(){}});win.HTMLElement.prototype.getBoundingClientRect=()=>({left:0,top:0,right:100,bottom:30,width:100,height:30});
+  const client={async rpc(name){if(name==='social_clans_snapshot')return {data:{clans:[{id:'a',name:'Alpha',rating:1500}],my_clan:'a'}};if(name==='rank_leaderboard_unit')return {data:[{username:'Player',yar:1000}]};return {data:[]}}};
+  const view=createRatingView(root,client,{showSelf:true});await view.refresh();root.querySelector('[data-rating-mode=clans]').click();await tick();
+  assert.equal(root.querySelector('.rating-player').classList.contains('rating-animating'),!reduced);assert.equal(root.querySelector('.rating-score').classList.contains('rating-animating'),!reduced);assert.equal(root.querySelector('.rating-clan-self .rating-self-name').classList.contains('rating-animating'),!reduced);view.destroy();dom.window.close();
+ }
+});

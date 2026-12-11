@@ -1,9 +1,10 @@
 import {setPublicPiece} from './piece-theme.js';
+import {createClanAvatar,hydrateClanAvatars} from './clan-avatar.js';
 import {createProfileCard} from './profile-card.js';
 import {profileAvatarColor} from './profile-theme.js';
 // Animata's Fluid Tabs, adapted to native buttons without React or animation dependencies.
 // Only nicknames and scores are returned; player text is never interpolated as HTML.
-export function createRatingView(root, client, { showSelf = false, onOpenProfile = () => {} } = {}) {
+export function createRatingView(root, client, { showSelf = false, onOpenProfile = () => {}, onOpenClan = () => {} } = {}) {
   const profileCard = createProfileCard(root,client,onOpenProfile);
   const list = root.querySelector('.rating-list');
   const board = root.querySelector('.rating-board');
@@ -12,7 +13,8 @@ export function createRatingView(root, client, { showSelf = false, onOpenProfile
   const filters = root.querySelector('.rating-filters');
   const indicator = root.querySelector('.rating-indicator');
   const buttons = [...root.querySelectorAll('[data-rating-mode]')];
-  const self = root.querySelector('.rating-self');
+  const self = root.querySelector('.rating-self:not(.rating-clan-self)');
+  const clanSelf = root.querySelector('.rating-clan-self');
   let ownName = null, ownPlayer = null, selfMode = null, displayedMode = null, unit = 'yar', displayed = null;
   const win = root.ownerDocument.defaultView;
   const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
@@ -129,15 +131,49 @@ export function createRatingView(root, client, { showSelf = false, onOpenProfile
 
   function render(data, animate = false) {
     if(mode==='clans') {
-      avatarRequest++; displayed=data; list.replaceChildren();
+      avatarRequest++; displayed=data;
+      const previousScores=[...list.children].map(row=>visualScores.get(row.querySelector('.rating-score')));
+      for(const row of [...list.children])if(!row.dataset.clanId)row.remove();
+      const previous=new Map([...list.children].map(row=>[row.dataset.clanId,row]));
       const sorted=[...data].sort((a,b)=>{const x=unit==='elo'?a.rating_elo:a.rating,y=unit==='elo'?b.rating_elo:b.rating;return (x==null)-(y==null)||(x==null?0:Number(y)-Number(x))||String(a.name).localeCompare(String(b.name),'ru')||String(a.id).localeCompare(String(b.id));});
+      const avatars=[],effects=[],ordered=[];
       for(const [i,clan] of sorted.entries()) {
-        const row=root.ownerDocument.createElement('li');row.className='rating-row';
-        const place=root.ownerDocument.createElement('span');place.className='rating-place';place.textContent=String(i+1);
-        const name=root.ownerDocument.createElement('span');name.className='rating-player';name.textContent=clan.name;
-        const score=root.ownerDocument.createElement('span');score.className='rating-score';const value=unit==='elo'?clan.rating_elo:clan.rating;score.textContent=value==null?'—':number.format(value);
-        row.append(place,name,score);list.append(row);
+        const id=String(clan.id??''), nameText=String(clan.name??'');
+        let row=id?previous.get(id):null;const fresh=!row;
+        if(!row) {
+          row=root.ownerDocument.createElement('li');row.className='rating-row';row.dataset.clanId=id;row.setAttribute('role','button');row.tabIndex=0;
+          const place=root.ownerDocument.createElement('span');place.className='rating-place';
+          const person=root.ownerDocument.createElement('span');person.className='rating-person';const avatar=createClanAvatar(root.ownerDocument,clan);
+          const name=root.ownerDocument.createElement('span');name.className='rating-player';person.append(avatar,name);
+          const score=root.ownerDocument.createElement('span');score.className='rating-score';row.append(place,person,score);
+          if(animate && !previous.size)effects.push({el:name,type:'name',value:nameText});
+        }
+        row.setAttribute('aria-label',`Открыть профиль клана ${nameText}`);
+        row.classList.toggle('rating-row-self',!!data.myClan && clan.id===data.myClan);
+        row.querySelector('.rating-place').textContent=String(i+1);
+        row.querySelector('.rating-player').textContent=nameText;
+        const score=row.querySelector('.rating-score'),value=unit==='elo'?clan.rating_elo:clan.rating, target=value==null?null:Number(value),from=fresh?previousScores[i]:visualScores.get(score);
+        stopElement(score);score.textContent=target==null?'—':number.format(target);
+        if(Number.isFinite(target)) { if(animate && Number.isFinite(from) && from!==target)effects.push({el:score,type:'score',value:target,from});else visualScores.set(score,target); } else visualScores.delete(score);
+        avatars.push({clan,avatar:row.querySelector('.clan-list-avatar')});ordered.push(row);
       }
+      for(const row of ordered)list.append(row);
+      for(const row of previous.values())if(!ordered.includes(row))row.remove();
+      if(clanSelf) {
+        const index=sorted.findIndex(clan=>clan.id===data.myClan && !!data.myClan), clan=index<0?null:sorted[index];
+        clanSelf.hidden=!showSelf||!clan;
+        if(clan && showSelf) {
+          const score=clanSelf.querySelector('.rating-self-score'), name=clanSelf.querySelector('.rating-self-name'), previousId=clanSelf.dataset.clanId;
+          const from=previousId===String(clan.id)?visualScores.get(score):undefined, value=unit==='elo'?clan.rating_elo:clan.rating, target=value==null?null:Number(value);
+          clanSelf.dataset.clanId=clan.id;clanSelf.querySelector('.rating-self-place').textContent=String(index+1);name.textContent=String(clan.name??'');
+          stopElement(score);score.textContent=target==null?'—':number.format(target);
+          if(Number.isFinite(target)) {if(animate&&Number.isFinite(from)&&from!==target)effects.push({el:score,type:'score',value:target,from});else visualScores.set(score,target);} else visualScores.delete(score);
+          if(animate&&previousId!==String(clan.id))effects.push({el:name,type:'name',value:clan.name??''});
+          const avatar=createClanAvatar(root.ownerDocument,clan);clanSelf.querySelector('.rating-clan-self-avatar').replaceChildren(avatar);avatars.push({clan,avatar});
+        } else {delete clanSelf.dataset.clanId;}
+      }
+      void hydrateClanAvatars(client,avatars,()=>!destroyed&&mode==='clans');
+      if(effects.length)animateItems(effects);
       status.hidden=data.length>0;status.textContent=data.length?'':'Пока нет кланов';return;
     }
     // Clan rows have no profile identity and cannot be reused as player rows.
@@ -225,6 +261,7 @@ export function createRatingView(root, client, { showSelf = false, onOpenProfile
         const result = await Promise.race([query, timeout]);
         const error=result.error,data=requestedMode==='clans'?result.data?.clans:result.data;
         if (error || !Array.isArray(data)) throw error || new Error('Invalid response');
+        if(requestedMode==='clans') data.myClan=result.data?.my_clan ?? null;
         if (!destroyed) cache.set(cacheKey, { data, at:Date.now() });
         return data;
       } finally {
@@ -267,6 +304,7 @@ export function createRatingView(root, client, { showSelf = false, onOpenProfile
     const request = ++sequence, requestedMode = mode, requestedUnit = unit;
     const column=root.querySelector('.rating-columns span:nth-child(2)');if(column)column.textContent=mode==='clans'?'Клан':'Игрок';
     const cached = cache.get(`${requestedMode}:${requestedUnit}`);
+    if(clanSelf && requestedMode!=='clans')clanSelf.hidden=true;
     void refreshSelf(requestedMode, requestedUnit, request);
     retry.hidden = true;
     if (cached && !(force && displayedMode === requestedMode && displayed === cached.data)) { render(cached.data, true); displayedMode = requestedMode; }
@@ -283,7 +321,7 @@ export function createRatingView(root, client, { showSelf = false, onOpenProfile
       if (destroyed || request !== sequence) return;
       // A stale cache refresh must not replace identical rows after their
       // entrance animation has started (which causes an obvious flash).
-      if (!cached || JSON.stringify(data) !== JSON.stringify(cached.data)) {
+      if (!cached || JSON.stringify(data) !== JSON.stringify(cached.data) || (requestedMode==='clans' && data.myClan!==cached.data.myClan)) {
         render(data, true); displayedMode = requestedMode;
       } else {
         displayed = data; displayedMode = requestedMode;
@@ -305,8 +343,11 @@ export function createRatingView(root, client, { showSelf = false, onOpenProfile
       scheduleIndicator();
       void refresh();
     } else if (event.target.closest('.rating-retry')) void refresh({ force:true });
+    else {const clan=event.target.closest('[data-clan-id]');if(mode==='clans'&&clan&&root.contains(clan)&&clan.dataset.clanId)onOpenClan(clan.dataset.clanId);}
   }
   function onKey(event) {
+    const clan=event.target.closest?.('.rating-row[data-clan-id]');
+    if(mode==='clans' && clan && root.contains(clan) && (event.key==='Enter'||event.key===' ')){event.preventDefault();if(clan.dataset.clanId)onOpenClan(clan.dataset.clanId);return;}
     if (root.hidden || root.inert || root.closest('[hidden],[inert]') || !root.isConnected || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || root.ownerDocument.querySelector('dialog[open]') || event.target.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])')) return;
     const delta = event.code === 'KeyA' || event.key === 'ArrowLeft' ? -1 : event.code === 'KeyD' || event.key === 'ArrowRight' ? 1 : 0;
     if (!delta) return;
@@ -327,7 +368,7 @@ export function createRatingView(root, client, { showSelf = false, onOpenProfile
       // Order, top-100 membership and own place can all differ by unit.
       // Never relabel stale ЯР rows as Эло while the server loads.
       displayed = null; displayedMode = null; ownPlayer = null; selfMode = null;
-      list.replaceChildren(); if (self) self.hidden = true;
+      list.replaceChildren(); if (self) self.hidden = true; if(clanSelf)clanSelf.hidden=true;
       void refresh();
     },
     show() {
