@@ -7,14 +7,14 @@
 @media(max-width:500px){.social-page[data-view=friends] .social-heading{flex-direction:row;align-items:center}}
 
 /* Player portraits use the same palette-backed knight/custom image as rankings. */
-.social-avatar{flex:none;display:block;width:48px;height:48px;object-fit:contain;padding:3px;border-radius:50%;background:#999}
+.social-avatar{flex:none;display:block;width:46px;height:46px;object-fit:contain;border:1px solid var(--line);border-radius:0;background:var(--surface-raised)}
 .social-avatar.has-custom-avatar{object-fit:cover;padding:0}
-.social-avatar-button{flex:none;border:0;background:transparent;padding:0;cursor:pointer;border-radius:50%}
+.social-avatar-button{flex:none;border:0;background:transparent;padding:0;cursor:pointer;border-radius:0}
 .social-avatar-button:focus-visible,.clan-choice input:focus-visible+span{outline:3px solid var(--accent);outline-offset:3px}
-.clan-emblem{width:clamp(148px,24vw,224px);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;margin:0 0 26px;overflow:hidden;box-shadow:0 10px 26px #0002}
+.clan-emblem{width:clamp(148px,24vw,224px);aspect-ratio:1;display:grid;place-items:center;border-radius:0;margin:0 0 26px;overflow:hidden;box-shadow:0 10px 26px #0002}
 .clan-emblem img{width:84%;height:84%;object-fit:contain;display:block}
 .clan-appearance-preview{width:144px;margin:0}
 .clan-choices{display:flex;gap:8px;flex-wrap:wrap;border:0;padding:0;margin:0}
 .clan-choices legend{font:600 11px/1.4 Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px}
 .clan-choice{cursor:pointer}.clan-choice input{position:absolute;opacity:0;pointer-events:none}.clan-choice span{display:grid;place-items:center;width:54px;height:54px;border:2px solid transparent;background:var(--surface);border-radius:8px}.clan-choice input:checked+span{border-color:var(--accent);box-shadow:0 0 0 2px var(--surface-raised),0 0 0 3px var(--accent)}.clan-choice img{width:45px;height:45px;object-fit:contain}.clan-choice .clan-color{width:42px;height:42px;border-radius:50%;border:1px solid #0002}
-@media(max-width:520px){.social-avatar{width:40px;height:40px}.social-row{gap:10px}.clan-emblem{width:144px}}
+@media(max-width:520px){.social-avatar{width:38px;height:38px}.social-row{gap:10px}.clan-emblem{width:144px}}
