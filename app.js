@@ -319,7 +319,7 @@ async function loadView(name) {
     if (!dashboardPreloadEnabled || $('dashboard-screen').hidden || $(viewId(name))) return;
     $('page-content').insertAdjacentHTML('beforeend', html);
     if (name === 'home') void import('./pages/home-particles.js').then(({createHomeParticles}) => { const home=$('dashboard-home'); if(home&&!home.dataset.particlesReady) { home.dataset.particlesReady='true'; createHomeParticles(home); } }).catch(()=>{});
-    if (name === 'rating') { ratingView = createRatingView($('page-rating'), supabase, { showSelf:true, onOpenProfile:openOtherProfile }); ratingView.setUnit(rankUnit); ratingView.setOnlineNames(onlineNames); }
+    if (name === 'rating') { ratingView = createRatingView($('page-rating'), supabase, { showSelf:true, onOpenProfile:openOtherProfile, onOpenClan:openClanFromRating }); ratingView.setUnit(rankUnit); ratingView.setOnlineNames(onlineNames); }
     if (key === 'social') {socialView=socialModule.createSocialView($('page-social'),supabase,{onOpenProfile:openOtherProfile,onChallenge:name=>challenges?.send(name),ownName:()=>profile?.username});socialView.setUnit(rankUnit);}
     if (name === 'settings') { applyPalette(selectedPalette); applyRankUnit(rankUnit); window.dispatchEvent(new Event('shahmat-piece-set')); emailPreferences=createEmailPreferences($('page-settings'),supabase,()=>onlineUser); }
     if (name === 'profile') {
@@ -352,6 +352,11 @@ function showProfileData(run) {
   Promise.resolve().then(()=>{if(request===profileLoadSequence)return run();}).catch(()=>{}).finally(()=>{if(request===profileLoadSequence && indicator)indicator.hidden=true;});
 }
 function hideProfileData() { profileLoadSequence++; const indicator=$('profile-loading'); if(indicator)indicator.hidden=true; profileView?.hide(); }
+async function openClanFromRating(id) {
+  if(!id || !profile) return;
+  await showPage('clans',{updateHistory:true,focus:true});
+  if(currentPage()==='clans') socialView?.openClan(id);
+}
 async function openOtherProfile(name) {
   if (!name || !profile) return;
   if(currentPage()!=='profile') profileReturnPage=currentPage();
