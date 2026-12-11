@@ -18,7 +18,7 @@ try {
    if(p==='/auth/v1/user')return route.fulfill({json:user,headers});
    if(p==='/rest/v1/profiles')return route.fulfill({json:{username:'Alice'},headers});
    if(p.endsWith('/my_archive_all'))return archiveGate.then(()=>route.fulfill({json:[{id:'fixture',mode:'blitz',my_color:'b',white_name:'Bob',black_name:'Alice',moves:['e4','d5','exd5','Qxd5'],result:'draw'}],headers}));
-   if(p.endsWith('/my_archive_ratings'))return route.fulfill({json:[{game_id:'fixture',white_yar:1240,black_yar:1690}],headers});
+   if(p.endsWith('/my_archive_rating_units'))return route.fulfill({json:[{game_id:'fixture',white_yar:1240,black_yar:1690}],headers});
    if(p.endsWith('/my_archive_stats'))return route.fulfill({json:{bullet:0,blitz:1,rapid:0,classical:0,bot:0},headers});
    if(p==='/functions/v1/matchplay')return route.fulfill({json:{game:null},headers});
    return route.fulfill({json:[],headers});
