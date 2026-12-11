@@ -144,3 +144,11 @@ test('late ЯР request cannot replace the chosen Elo ranking or place',async()=
  for(const p of pending.filter(p=>p.args.p_unit==='yar'))p.resolve({data:p.fn==='rank_my_position_unit'?[{username:'Me',yar:1100,elo:900,place:1}]:[{username:'Me',yar:1100,elo:900}]});await initial;await tick();
  assert.deepEqual([...root.querySelectorAll('.rating-player')].map(x=>x.textContent),['Other','Me']);assert.equal(root.querySelector('.rating-self-place').textContent,'2');assert.equal(root.querySelector('.rating-unit').textContent,'ЭЛО');view.destroy();dom.window.close();
 });
+
+test('clan leaderboard displays the saved queen and palette, with a safe default',async()=>{
+ const dom=new JSDOM(html,{pretendToBeVisual:true}),root=dom.window.document.querySelector('#page-rating');
+ const client={async rpc(name,args){if(name==='social_clans_snapshot')return {data:{clans:[{id:'one',name:'First',rating:1500},{id:'two',name:'Second',rating:1200}]}};if(name==='social_clan_detail')return args.p_clan==='one'?{data:{avatar_piece_set:'fantasy',avatar_palette:'forest'}}:{error:'offline'};return {data:[]}}};
+ const view=createRatingView(root,client);await view.refresh();root.querySelector('[data-rating-mode=clans]').click();await tick();await tick();
+ const avatars=root.querySelectorAll('.clan-list-avatar');assert.equal(avatars.length,2);assert.equal(avatars[0].querySelector('img').getAttribute('src'),'/pieces/fantasy/wQ.svg');assert.equal(avatars[0].style.backgroundColor,'rgb(118, 150, 86)');assert.equal(avatars[1].querySelector('img').getAttribute('src'),'/pieces/cburnett/wQ.svg');assert.ok(avatars[0].querySelector('img').hasAttribute('data-piece-fixed'));
+ view.destroy();dom.window.close();
+});

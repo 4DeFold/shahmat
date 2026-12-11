@@ -18,3 +18,10 @@
 .clan-choices legend{font:600 11px/1.4 Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px}
 .clan-choice{cursor:pointer}.clan-choice input{position:absolute;opacity:0;pointer-events:none}.clan-choice span{display:grid;place-items:center;width:54px;height:54px;border:2px solid transparent;background:var(--surface);border-radius:8px}.clan-choice input:checked+span{border-color:var(--accent);box-shadow:0 0 0 2px var(--surface-raised),0 0 0 3px var(--accent)}.clan-choice img{width:45px;height:45px;object-fit:contain}.clan-choice .clan-color{width:42px;height:42px;border-radius:50%;border:1px solid #0002}
 @media(max-width:520px){.social-avatar{width:38px;height:38px}.social-row{gap:10px}.clan-emblem{width:144px}}
+
+/* Match the leaderboard's compact vertical spacing while leaving room for long names and games. */
+.social-row{min-height:54px;padding-block:3px}
+.social-row-main .social-meta{display:inline;margin:0}
+.social-row-main .social-presence{display:inline-flex;margin:0 0 0 8px}
+.social-row-main .social-name+.social-presence{margin-left:0}
+@media(max-width:700px){.social-row{min-height:46px}.social-avatar{width:38px;height:38px}}

@@ -1,4 +1,5 @@
 import {setPublicPiece} from './piece-theme.js';
+import {createClanAvatar,hydrateClanAvatars} from './clan-avatar.js';
 import {createProfileCard} from './profile-card.js';
 import {profileAvatarColor} from './profile-theme.js';
 // Animata's Fluid Tabs, adapted to native buttons without React or animation dependencies.
@@ -131,13 +132,15 @@ export function createRatingView(root, client, { showSelf = false, onOpenProfile
     if(mode==='clans') {
       avatarRequest++; displayed=data; list.replaceChildren();
       const sorted=[...data].sort((a,b)=>{const x=unit==='elo'?a.rating_elo:a.rating,y=unit==='elo'?b.rating_elo:b.rating;return (x==null)-(y==null)||(x==null?0:Number(y)-Number(x))||String(a.name).localeCompare(String(b.name),'ru')||String(a.id).localeCompare(String(b.id));});
-      for(const [i,clan] of sorted.entries()) {
+      const avatars=[];for(const [i,clan] of sorted.entries()) {
         const row=root.ownerDocument.createElement('li');row.className='rating-row';
         const place=root.ownerDocument.createElement('span');place.className='rating-place';place.textContent=String(i+1);
-        const name=root.ownerDocument.createElement('span');name.className='rating-player';name.textContent=clan.name;
+        const person=root.ownerDocument.createElement('span');person.className='rating-person';const avatar=createClanAvatar(root.ownerDocument,clan);avatars.push({clan,avatar});
+        const name=root.ownerDocument.createElement('span');name.className='rating-player';name.textContent=clan.name;person.append(avatar,name);
         const score=root.ownerDocument.createElement('span');score.className='rating-score';const value=unit==='elo'?clan.rating_elo:clan.rating;score.textContent=value==null?'—':number.format(value);
-        row.append(place,name,score);list.append(row);
+        row.append(place,person,score);list.append(row);
       }
+      void hydrateClanAvatars(client,avatars,()=>!destroyed&&mode==='clans');
       status.hidden=data.length>0;status.textContent=data.length?'':'Пока нет кланов';return;
     }
     // Clan rows have no profile identity and cannot be reused as player rows.

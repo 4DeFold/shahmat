@@ -52,3 +52,9 @@ test('social and clan avatars are square like the leaderboard',()=>{
  const css=readFileSync('pages/social.css','utf8');
  assert.match(css,/\.social-avatar\{[^}]*border-radius:0/);assert.match(css,/\.social-avatar-button\{[^}]*border-radius:0/);assert.match(css,/\.clan-emblem\{[^}]*border-radius:0/);
 });
+test('clan directory shows its saved avatar and compact rows preserve presence',async()=>{
+ const dom=new JSDOM(readFileSync('pages/social.html','utf8'),{pretendToBeVisual:true}),root=dom.window.document.querySelector('#page-social');
+ const client={async rpc(name){if(name==='social_clans_snapshot')return {data:{clans:[{id:'one',name:'Clan',members:1,rating:1200,open:true}],my_clan:null}};if(name==='social_clan_detail')return {data:{avatar_piece_set:'fantasy',avatar_palette:'forest'}};return {data:[]}}};
+ const view=createSocialView(root,client);view.show('clans');await new Promise(r=>setTimeout(r,0));await new Promise(r=>setTimeout(r,0));const avatar=root.querySelector('#social-clan-list .clan-list-avatar');assert.equal(avatar.querySelector('img').getAttribute('src'),'/pieces/fantasy/wQ.svg');assert.equal(avatar.style.backgroundColor,'rgb(118, 150, 86)');assert.equal(avatar.closest('button').dataset.action,'detail');
+ const css=readFileSync('pages/social.css','utf8');assert.match(css,/\.social-row\{min-height:54px;padding-block:3px\}/);assert.match(css,/\.social-row-main \.social-presence\{display:inline-flex/);view.destroy();dom.window.close();
+});
