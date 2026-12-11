@@ -47,8 +47,8 @@ for(const name of requested){
     Math.random=()=>.1;
     // Exercise the Safari-compatible UUID fallback, not just the native API.
     Object.defineProperty(Crypto.prototype,'randomUUID',{value:undefined,configurable:true});
-    // Deterministic UCI fixture; real Stockfish is exercised separately.
-    window.Worker=class{postMessage(m){if(m==='uci')setTimeout(()=>this.onmessage?.({data:'uciok'}),0);if(m==='isready')setTimeout(()=>this.onmessage?.({data:'readyok'}),0);if(m.startsWith('go '))setTimeout(()=>this.onmessage?.({data:'bestmove e7e5'}),0);}terminate(){}};
+    // Deterministic engine fixtures; the real worker is exercised separately.
+    window.Worker=class{postMessage(m){if(m && typeof m==='object'){setTimeout(()=>this.onmessage?.({data:{line:['e7e5'],cp:0}}),0);return}if(m==='uci')setTimeout(()=>this.onmessage?.({data:'uciok'}),0);if(m==='isready')setTimeout(()=>this.onmessage?.({data:'readyok'}),0);if(typeof m==='string'&&m.startsWith('go '))setTimeout(()=>this.onmessage?.({data:'bestmove e7e5'}),0);}terminate(){}};
    },session);
    await page.route('https://eswyxbyddkajysogtglp.supabase.co/**',route=>{
     const p=new URL(route.request().url()).pathname, method=route.request().method();
