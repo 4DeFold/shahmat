@@ -96,7 +96,7 @@ try {
    board.style.transition='none';const cell=board.querySelector('[data-square=e4]'),mark=document.createElement('span');mark.className='review-board-mark';mark.style.animation='none';cell.append(mark);
    return [false,true].map(black=>{board.classList.toggle('black',black);const c=cell.getBoundingClientRect(),m=mark.getBoundingClientRect();return {right:c.right-m.right,bottom:c.bottom-m.bottom}}).map((v,i,all)=>{if(i===all.length-1)mark.remove();return v});
   });
-  for(const corner of corners)assert.ok(Math.abs(corner.right-1)<2&&Math.abs(corner.bottom-1)<2,`badge at bottom right: ${JSON.stringify(corners)}`);
+  for(const corner of corners)assert.ok(Math.abs(corner.right-3)<1&&Math.abs(corner.bottom-3)<1,`badge at bottom right: ${JSON.stringify(corners)}`);
   await frame.locator('#history-last').click();
   assert.match(await frame.locator('.review-bar').getAttribute('aria-label'),/белые \d+%/);
   assert.match(await frame.locator('.review-accuracy').first().textContent(),/^\d+%$/);

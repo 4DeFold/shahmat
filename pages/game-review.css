@@ -66,7 +66,7 @@
 .review-legend-mark .review-mark-icon{width:100%;height:100%}
 .review-move-mark{box-shadow:0 1px 3px #0005}
 .review-move-mark[data-type=best]{background:#418c58}
-.review-board-mark{width:clamp(20px,38%,32px);height:clamp(20px,38%,32px);right:3px;bottom:3px;border:2px solid #fff;outline:2px solid currentColor;outline-offset:1px;box-shadow:0 2px 8px #000a;animation:review-mark-pop .42s cubic-bezier(.2,1.5,.4,1) both}
+.board .review-board-mark{width:clamp(20px,38%,32px);height:clamp(20px,38%,32px);right:3px;bottom:3px;border:2px solid #fff;outline:2px solid currentColor;outline-offset:1px;box-shadow:0 2px 8px #000a;animation:review-mark-pop .42s cubic-bezier(.2,1.5,.4,1) both}
 .review-board-mark .review-mark-icon{width:74%;height:74%;color:#fff;filter:drop-shadow(0 1px 1px #0008)}
 .review-board-mark[data-type=best]{background:#31834b;color:#31834b}
 .review-board-mark[data-type=inaccuracy]{background:#b18416;color:#b18416}
