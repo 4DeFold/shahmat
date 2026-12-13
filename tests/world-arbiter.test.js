@@ -8,7 +8,7 @@ const id='12345678-1234-1234-1234-123456789abc',user='user-1';
 function setup(snapshot){
  let handler,commits=[];const db={auth:{getUser:async token=>token==='valid'?{data:{user:{id:user}}}:{data:{user:null},error:{}}},rpc:async(name,args)=>{
   if(name==='world_game_snapshot')return {data:args.p_user===user?snapshot:null};
-  if(name==='world_game_start')return {data:snapshot};
+  if(name==='world_game_start_color')return {data:snapshot};
   if(name==='world_game_commit'){commits.push(args);return {data:{...snapshot,moves:args.p_moves,status:args.p_status,version:snapshot.version+1}};}
   throw Error('unexpected RPC');
  }};
@@ -29,4 +29,11 @@ test('the arbiter itself chooses a legal reply and rejects stale versions',async
   const result=await (await call({action:'move',gameId:id,version:0,from:'e2',to:'e4'})).json();
   const chess=new Chess();for(const san of result.game.moves)chess.move(san);assert.equal(result.game.moves.length,2);assert.equal(chess.turn(),'w');
  }
+});
+
+test('black player receives a legal white opening and is credited for black mate',async()=>{
+ const fresh={id,player_color:'b',moves:[],version:0,status:'active'}, initial=setup(fresh);
+ const started=await (await initial.call({action:'start',cell:5})).json();assert.equal(started.game.moves.length,1);assert.equal(new Chess().move(started.game.moves[0]).color,'w');assert.equal(initial.commits[0].p_status,'active');
+ const snap={id,player_color:'b',moves:['f3','e5','g4'],version:2,status:'active'}, {call,commits}=setup(snap);
+ const res=await (await call({action:'move',gameId:id,version:2,from:'d8',to:'h4'})).json();assert.equal(res.game.status,'won');assert.equal(commits[0].p_moves.at(-1),'Qh4#');
 });

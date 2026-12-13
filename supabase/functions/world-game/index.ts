@@ -48,9 +48,15 @@ Deno.serve(async request=>{
  try {
   if(body.action==='start') {
    if(!Number.isSafeInteger(body.cell)||body.cell<0)return reply({error:'Неверная клетка.'},400);
-   const game=await rpc('world_game_start',{p_user:auth.user.id,p_cell:body.cell});
+   let game=await rpc('world_game_start_color',{p_user:auth.user.id,p_cell:body.cell,p_color:body.clientVersion===2&&Math.random()<.5?'b':'w'});
    if(game?.error==='occupied')return reply({error:'Эта клетка уже занята.',occupied:true},409);
    if(game?.error)return reply({error:'Клетка не найдена.'},404);
+   // Initialize the opening atomically; retries and concurrent starts receive
+   // the already committed snapshot instead of a second bot move.
+   if(game?.status==='active'&&game.player_color==='b'&&game.moves.length===0){
+    const chess=new Chess(),move=botMove(chess);chess.move(move);
+    game=await rpc('world_game_commit',{p_user:auth.user.id,p_game:game.id,p_version:game.version,p_moves:chess.history(),p_status:'active'});
+   }
    return reply({game});
   }
   if(!uuid.test(body.gameId||''))return reply({error:'Неверная партия.'},400);
@@ -60,10 +66,11 @@ Deno.serve(async request=>{
   if(body.action!=='move'||!square.test(body.from||'')||!square.test(body.to||'')||!Number.isSafeInteger(body.version)||(body.promotion!=null&&!['q','r','b','n'].includes(body.promotion))) return reply({error:'Неверный ход.'},400);
   if(game.version!==body.version||game.status!=='active')return reply({game});
   const chess=new Chess();for(const san of game.moves) chess.move(san);
-  if(chess.turn()!=='w'||chess.isGameOver())return reply({error:'Партия завершена.'},409);
+  const player=game.player_color||'w';
+  if(chess.turn()!==player||chess.isGameOver())return reply({error:'Партия завершена.'},409);
   try {chess.move({from:body.from,to:body.to,promotion:body.promotion||'q'});}catch{return reply({error:'Недопустимый ход.'},400)}
   if(!chess.isGameOver()&&chess.history().length<999){const move=botMove(chess);if(move)chess.move(move);}
-  const status=chess.isCheckmate()?(chess.turn()==='b'?'won':'lost'):chess.isDraw()||chess.history().length>=999?'draw':'active';
+  const status=chess.isCheckmate()?(chess.turn()===player?'lost':'won'):chess.isDraw()||chess.history().length>=999?'draw':'active';
   const updated=await rpc('world_game_commit',{p_user:auth.user.id,p_game:game.id,p_version:game.version,p_moves:chess.history(),p_status:status});
   return reply({game:updated});
  } catch {return reply({error:'Не удалось выполнить запрос. Попробуйте ещё раз.'},503)}

@@ -38,7 +38,7 @@
 @media(prefers-reduced-motion:reduce){.world-page *{animation:none!important;transition:none!important}}
 .landing:has(.dashboard:not([hidden]) #page-world:not([hidden])) .dashboard{width:100%}
 
-/* World match stays inside the existing frame and flies out of the chosen cell. */
+/* Match layout and board. */
 .world-in-game .world-frame{min-height:max(300px,min(700px,calc(100dvh - 200px)))}
 .world-game[hidden]{display:none}
 .world-game{position:absolute;inset:0;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(200px,24%,300px);background:transparent}
@@ -54,8 +54,19 @@
 .world-game .coord{position:absolute;font:bold clamp(8px,1vw,11px)/1 sans-serif;pointer-events:none}.world-game .coord.file{right:4px;bottom:3px}.world-game .coord.rank{top:3px;left:4px}
 .world-game-rail{overflow:auto;border-left:1px solid var(--foreground);background:var(--surface-raised);padding:28px 22px;animation:world-rail-in .65s cubic-bezier(.22,1,.36,1) both}
 .world-game-rail h3{font:700 11px sans-serif;letter-spacing:.12em;border-top:1px solid var(--foreground);padding-top:20px}.world-game-status{min-height:3em}.world-game-moves{padding-left:24px;line-height:1.8}
-.world-in-game .world-map{pointer-events:none}.world-in-game .world-country:not(.is-selected),.world-in-game .world-country.is-selected .world-tile:not(.is-chosen){opacity:.08!important}.world-in-game .world-country.is-selected .world-tile.is-chosen{opacity:.2}
+.world-in-game .world-map{pointer-events:none}
 @keyframes world-rail-in{from{opacity:0;transform:translateX(25px)}to{opacity:1;transform:none}}
 @media(max-width:700px){.world-game{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.world-game-board-area{padding:10px 10px 0}.world-game-board-wrap{width:min(100%,max(150px,calc(100dvh - 390px)),460px)}.world-game-rail{border-left:0;border-top:1px solid var(--foreground);padding:8px 12px 52px;max-height:22vh}.world-game-rail h3{margin:5px 0;padding-top:5px}.world-game-status{min-height:0;margin:3px 0}.world-game-moves{display:flex;gap:24px;overflow-x:auto;margin:4px 0}}
 
 .world-promotion[hidden]{display:none}.world-promotion{display:flex;flex-wrap:wrap;gap:6px}.world-promotion button{border:1px solid var(--foreground);background:var(--surface);color:var(--foreground);padding:7px;cursor:pointer}
+/* The frame expands to the viewport as the entire map approaches the cell. */
+.world-in-game .world-frame{position:fixed;inset:0;z-index:900;width:100vw;height:100dvh;min-height:0;padding:0;border-color:transparent;background:var(--page-background);transform-origin:top left}
+.world-in-game .world-map{position:absolute;inset:0;width:100%;height:100%;max-height:none;aspect-ratio:auto}
+.world-in-game .world-game-board-wrap{width:min(100%,680px,max(120px,calc(100dvh - 120px)))}
+.world-game-player{display:flex;align-items:center;gap:6px;padding:0;font-size:13px}
+.world-game-avatar{display:grid;place-items:center;width:calc(100% / 13);aspect-ratio:1;flex:none;background:var(--board-light);overflow:hidden}
+.world-game-avatar img{display:block;width:85%;height:85%;object-fit:contain}.world-game-avatar img.is-custom{width:100%;height:100%;object-fit:cover}
+.world-game .board.black{transform:rotate(180deg)}.world-game .board.black .piece,.world-game .board.black .coord{transform:rotate(180deg)}
+.world-game-start{display:block;width:100%;min-height:48px;border:0;background:var(--foreground);color:var(--page-background);cursor:pointer;font:600 14px 'Charis SIL',Georgia,serif}
+.world-game-start[hidden]{display:none}.world-game-start:disabled{opacity:.5;cursor:wait}.world-game-status:empty{display:none}
+@media(max-width:700px){.world-in-game .world-game-board-wrap{width:min(100%,max(120px,calc(100dvh - 230px)),500px)}.world-game-board-area{padding:8px}.world-game-rail{max-height:28dvh;padding:10px 12px 50px}.world-game-start{min-height:38px}}

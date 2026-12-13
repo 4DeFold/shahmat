@@ -322,7 +322,7 @@ async function loadView(name) {
     $('page-content').insertAdjacentHTML('beforeend', html);
     if (name === 'home') void import('./pages/home-particles.js').then(({createHomeParticles}) => { const home=$('dashboard-home'); if(home&&!home.dataset.particlesReady) { home.dataset.particlesReady='true'; createHomeParticles(home); } }).catch(()=>{});
     if (name === 'rating') { ratingView = createRatingView($('page-rating'), supabase, { showSelf:true, onOpenProfile:openOtherProfile, onOpenClan:openClanFromRating }); ratingView.setUnit(rankUnit); ratingView.setOnlineNames(onlineNames); }
-    if (name === 'world') worldView=worldModule.createWorldView($('page-world'),supabase);
+    if (name === 'world') worldView=worldModule.createWorldView($('page-world'),supabase,{onOpenProfile:openOtherProfile,ownName:()=>profile?.username});
     if (key === 'social') {socialView=socialModule.createSocialView($('page-social'),supabase,{onOpenProfile:openOtherProfile,onChallenge:name=>challenges?.send(name),ownName:()=>profile?.username});socialView.setUnit(rankUnit);}
     if (name === 'settings') { applyPalette(selectedPalette); applyRankUnit(rankUnit); window.dispatchEvent(new Event('shahmat-piece-set')); emailPreferences=createEmailPreferences($('page-settings'),supabase,()=>onlineUser); }
     if (name === 'profile') {

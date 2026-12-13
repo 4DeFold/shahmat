@@ -1,15 +1,17 @@
 import data from './world-map-data.js';
 import {createWorldGame} from './world-game.js';
 import {renderTerritory} from './world-territory.js';
+import {createProfileCard} from './profile-card.js';
 
 const ns='http://www.w3.org/2000/svg';
-export function createWorldView(root,client=null) {
+export function createWorldView(root,client=null,{onOpenProfile=()=>{},ownName=()=>null}={}) {
  const doc=root.ownerDocument,win=doc.defaultView,map=root.querySelector('.world-map');
  const modes=[...root.querySelectorAll('button[data-world-mode]')],indicator=root.querySelector('.world-mode-indicator'),back=root.querySelector('.world-back');
  const svg=(name,attributes={})=>{const node=doc.createElementNS(ns,name);for(const [key,value] of Object.entries(attributes))node.setAttribute(key,String(value));return node;};
  const grid=svg('g',{'class':'world-grid'}),gap=.8,countries=new Map();
  const whole=[0,0,data.columns*data.size,data.rows*data.size];
- let gameView=null;
+ const profileCard=client?createProfileCard(root,client,onOpenProfile,{manual:true}):null;
+ let owners=new Map(),holdTimer=null,gameView=null;
  let mode='individual',selectedCountry=null,selectedTile=null,frame=null,indicatorFrame=null,destroyed=false,currentBox=whole.slice(),press=null,suppressPointerClick=false;
  map.setAttribute('viewBox',whole.join(' '));
  map.style.setProperty('--map-ratio',`${data.columns} / ${data.rows}`);
@@ -31,9 +33,18 @@ export function createWorldView(root,client=null) {
  let territorySequence=0;
  async function refreshTerritory(){
   if(!client)return;const seq=++territorySequence;
-  try{const {data:rows,error}=await client.rpc('world_territory').range(0,1999);if(!destroyed&&seq===territorySequence&&!error)renderTerritory(map,rows,data);}catch{/* Keep the map usable when offline. */}
+  try{const {data:rows,error}=await client.rpc('world_territory').range(0,1999);if(!destroyed&&seq===territorySequence&&!error){
+   owners=new Map((rows||[]).map(row=>[Number(row.cell_id),row]));
+   for(const hit of map.querySelectorAll('.world-hit')){const owner=owners.get(Number(hit.closest('.world-tile').dataset.cellId));if(owner?.username)hit.dataset.profileName=owner.username;else delete hit.dataset.profileName;}
+   renderTerritory(map,rows,data);
+  }}catch{/* Keep the map usable when offline. */}
  }
- if(client)gameView=createWorldGame(root,client,{onChange:refreshTerritory,onClose(){if(selectedTile){selectedTile.classList.remove('is-chosen');selectedTile.querySelector('.world-hit').setAttribute('aria-pressed','false');selectedTile=null;}}});
+ if(client)gameView=createWorldGame(root,client,{ownName,onChange:refreshTerritory,onEnter(tile,board){
+  profileCard?.hide();const hit=tile.querySelector('.world-hit'),mr=map.getBoundingClientRect(),br=board.getBoundingClientRect();
+  if(!mr.width||!br.width)return;
+  const scale=br.width/(data.size-gap),cx=Number(hit.getAttribute('x'))+data.size/2,cy=Number(hit.getAttribute('y'))+data.size/2;
+  animateBox([cx-(br.left+br.width/2-mr.left)/scale,cy-(br.top+br.height/2-mr.top)/scale,mr.width/scale,mr.height/scale]);
+ },onClose(){if(selectedTile){selectedTile.classList.remove('is-chosen');selectedTile.querySelector('.world-hit').setAttribute('aria-pressed','false');selectedTile=null;}if(selectedCountry)animateBox(countryBox(countries.get(selectedCountry)));}});
  function setBox(box){currentBox=box;map.setAttribute('viewBox',box.join(' '));}
  function animateBox(to){
   if(frame!==null)win.cancelAnimationFrame(frame);frame=null;
@@ -57,7 +68,7 @@ export function createWorldView(root,client=null) {
   if(!selectedCountry||tile.closest('.world-country')?.dataset.country!==selectedCountry)return;
   if(selectedTile){selectedTile.classList.remove('is-chosen');selectedTile.querySelector('.world-hit').setAttribute('aria-pressed','false');}
   selectedTile=tile;tile.classList.add('is-chosen');tile.querySelector('.world-hit').setAttribute('aria-pressed','true');
-  if(gameView&&mode==='individual')void gameView.open(tile);
+  if(gameView&&mode==='individual')gameView.open(tile,{occupied:owners.has(Number(tile.dataset.cellId))});
  }
  function resetCountry({focus=false,animate=true}={}){
   if(!selectedCountry)return;
@@ -82,18 +93,23 @@ export function createWorldView(root,client=null) {
  function onPointerDown(event){
   const hit=event.target.closest?.('.world-hit');
   if(!hit||!map.contains(hit)||event.button!==0||!event.isPrimary)return;
-  press={id:event.pointerId,hit,x:event.clientX,y:event.clientY};
+  press={id:event.pointerId,hit,x:event.clientX,y:event.clientY,long:false};
+  if(event.pointerType==='touch'&&hit.dataset.profileName){holdTimer=win.setTimeout(()=>{holdTimer=null;if(press?.id===event.pointerId){press.long=true;void profileCard?.show(hit,true);}},500);}
   hit.setPointerCapture?.(event.pointerId);
  }
  function onPointerUp(event){
   if(!press||press.id!==event.pointerId)return;
-  const start=press;press=null;
+  const start=press;press=null;if(holdTimer!==null){win.clearTimeout(holdTimer);holdTimer=null;}
   suppressPointerClick=true;
   win.setTimeout(()=>{suppressPointerClick=false;},0);
-  if(Math.hypot(event.clientX-start.x,event.clientY-start.y)>20)return;
+  if(start.long||Math.hypot(event.clientX-start.x,event.clientY-start.y)>20)return;
   selectHit(start.hit);
  }
- function onPointerCancel(event){if(press?.id===event.pointerId)press=null;}
+ function onPointerMove(event){if(press?.id===event.pointerId&&Math.hypot(event.clientX-press.x,event.clientY-press.y)>10&&holdTimer!==null){win.clearTimeout(holdTimer);holdTimer=null;}}
+ function onPointerCancel(event){if(press?.id===event.pointerId){press=null;if(holdTimer!==null){win.clearTimeout(holdTimer);holdTimer=null;}}}
+ function onPointerOver(event){const hit=event.target.closest?.('.world-hit');if(hit?.dataset.profileName&&event.pointerType!=='touch'&&!gameView?.isActive()&&!hit.contains(event.relatedTarget))void profileCard?.show(hit);}
+ function onPointerOut(event){const hit=event.target.closest?.('.world-hit');if(hit?.dataset.profileName&&!hit.contains(event.relatedTarget))profileCard?.later();}
+ function onFocus(event){const hit=event.target.closest?.('.world-hit');if(hit?.dataset.profileName&&!gameView?.isActive())void profileCard?.show(hit);}
  function onClick(event){
   if(suppressPointerClick&&event.detail!==0){event.preventDefault();return;}
   const button=event.target.closest('button[data-world-mode]');
@@ -109,7 +125,7 @@ export function createWorldView(root,client=null) {
   if(!selectedCountry&&target===group){event.preventDefault();chooseCountry(group.dataset.country);countries.get(selectedCountry)?.tiles[0]?.hit.focus({preventScroll:true});}
   else if(selectedCountry&&target.classList.contains('world-hit')){event.preventDefault();chooseTile(target.closest('.world-tile'));}
  }
- map.addEventListener('pointerdown',onPointerDown);map.addEventListener('pointerup',onPointerUp);map.addEventListener('pointercancel',onPointerCancel);root.addEventListener('click',onClick);root.addEventListener('keydown',onKey);win.addEventListener('resize',scheduleIndicator);
+ map.addEventListener('pointerdown',onPointerDown);map.addEventListener('pointerup',onPointerUp);map.addEventListener('pointermove',onPointerMove);map.addEventListener('pointerover',onPointerOver);map.addEventListener('pointerout',onPointerOut);map.addEventListener('focusin',onFocus);map.addEventListener('pointercancel',onPointerCancel);root.addEventListener('click',onClick);root.addEventListener('keydown',onKey);win.addEventListener('resize',scheduleIndicator);
  doc.fonts?.ready.then(()=>{if(!destroyed)scheduleIndicator();});
- return {show(){void refreshTerritory();root.classList.remove('world-enter');void root.offsetWidth;root.classList.add('world-enter');scheduleIndicator();},hide(){root.classList.remove('world-enter');resetCountry({animate:false});},destroy(){destroyed=true;gameView?.destroy();if(frame!==null)win.cancelAnimationFrame(frame);if(indicatorFrame!==null)win.cancelAnimationFrame(indicatorFrame);map.removeEventListener('pointerdown',onPointerDown);map.removeEventListener('pointerup',onPointerUp);map.removeEventListener('pointercancel',onPointerCancel);root.removeEventListener('click',onClick);root.removeEventListener('keydown',onKey);win.removeEventListener('resize',scheduleIndicator);}};
+ return {show(){void refreshTerritory();root.classList.remove('world-enter');void root.offsetWidth;root.classList.add('world-enter');scheduleIndicator();},hide(){profileCard?.hide();root.classList.remove('world-enter');resetCountry({animate:false});},destroy(){destroyed=true;if(holdTimer!==null)win.clearTimeout(holdTimer);profileCard?.destroy();gameView?.destroy();if(frame!==null)win.cancelAnimationFrame(frame);if(indicatorFrame!==null)win.cancelAnimationFrame(indicatorFrame);map.removeEventListener('pointerdown',onPointerDown);map.removeEventListener('pointerup',onPointerUp);map.removeEventListener('pointermove',onPointerMove);map.removeEventListener('pointerover',onPointerOver);map.removeEventListener('pointerout',onPointerOut);map.removeEventListener('focusin',onFocus);map.removeEventListener('pointercancel',onPointerCancel);root.removeEventListener('click',onClick);root.removeEventListener('keydown',onKey);win.removeEventListener('resize',scheduleIndicator);}};
 }

@@ -64,3 +64,13 @@ test('held trackpad click uses the original tile despite small pointer movement'
  assert.equal(root.dataset.worldCountry,undefined);
  view.destroy();dom.window.close();
 });
+
+test('owner card appears on hover or long touch without starting or choosing a tile',async()=>{
+ const dom=new JSDOM(html,{pretendToBeVisual:true}),win=dom.window;win.matchMedia=()=>({matches:true});
+ const cell=geography.cells.find(c=>c[2]==='398'),id=cell[1]*geography.columns+cell[0];let started=0,opened=null;
+ const client={rpc:(name)=>name==='world_territory'?{range:async()=>({data:[{cell_id:id,owner_id:'owner',username:'Alice'}]})}:Promise.resolve({data:{username:'Alice'}}),functions:{invoke:async()=>{started++;return {}}}};
+ const root=win.document.querySelector('#page-world'),view=createWorldView(root,client,{onOpenProfile:name=>opened=name});view.show();await new Promise(r=>setTimeout(r,0));const hit=root.querySelector(`[data-cell-id="${id}"] .world-hit`);
+ function pointer(type,pointerType){const e=new win.Event(type,{bubbles:true});Object.assign(e,{button:0,isPrimary:true,pointerId:1,clientX:10,clientY:10,pointerType,relatedTarget:null});hit.dispatchEvent(e);}
+ pointer('pointerover','mouse');await new Promise(r=>setTimeout(r,0));assert.equal(win.document.querySelector('.player-mini-card').hidden,false);assert.equal(win.document.querySelector('.player-mini-name').textContent,'Alice');
+ view.hide();view.show();await new Promise(r=>setTimeout(r,0));pointer('pointerdown','touch');await new Promise(r=>setTimeout(r,520));pointer('pointerup','touch');assert.equal(win.document.querySelector('.player-mini-card').hidden,false);assert.equal(root.dataset.worldCountry,undefined);assert.equal(started,0);win.document.querySelector('.player-mini-card').click();assert.equal(opened,'Alice');view.destroy();assert.equal(win.document.querySelector('.player-mini-card'),null);dom.window.close();
+});
