@@ -37,7 +37,7 @@ try {
   assert.equal(await frame.locator('#bot-prev').isDisabled(),true);
   assert.equal(await frame.locator('.bot-arrow').first().evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
   assert.ok((await frame.locator('#bot-next').boundingBox()).width>=64,'arrow has a large hit target');
-  assert.equal(await frame.locator('#bot-name').textContent(),'1 уровень');
+  assert.equal(await frame.locator('#bot-name').textContent(),'1 уровень');assert.equal(await frame.locator('#bot-elo').textContent(),'≈1000 Эло');
   if(reducedMotion==='no-preference') {
    await frame.locator('#orbit-boards').evaluate(el=>{
     window.demoEvents=[];
@@ -80,7 +80,7 @@ try {
      new MutationObserver(records=>{for(const record of records) if(record.target.classList?.contains('orbit-board') && [...record.addedNodes].some(node=>node.classList?.contains('board-frame'))) window.launchReplacements.push({bottom:record.target.getBoundingClientRect().bottom,top:document.querySelector('#bot-showcase').getBoundingClientRect().top});}).observe(stage,{childList:true,subtree:true});
    });
   } else {
-   await frame.locator('#bot-next').click(); assert.equal(await frame.locator('#bot-name').textContent(),'2 уровень');
+   await frame.locator('#bot-next').click(); assert.equal(await frame.locator('#bot-name').textContent(),'2 уровень');assert.equal(await frame.locator('#bot-play').isDisabled(),true);assert.equal(await frame.locator('#bot-elo').textContent(),'≈1300 Эло');
    await frame.locator('#bot-prev').click(); assert.equal(await frame.locator('#bot-name').textContent(),'1 уровень');
   }
   if(reducedMotion==='no-preference') await frame.locator('#bot-app').evaluate(()=>{

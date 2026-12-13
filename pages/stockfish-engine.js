@@ -2,11 +2,11 @@
 // A worker is created only when a game actually needs the engine. King uses
 // the full network, while lower levels use the lighter network and UCI limits.
 export const BOT_LEVELS = [
-  { piece:'P', name:'1 уровень', skill:0, elo:1320, ms:250 },
-  { piece:'N', name:'2 уровень', skill:4, elo:1550, ms:350 },
-  { piece:'B', name:'3 уровень', skill:8, elo:1800, ms:500 },
-  { piece:'R', name:'4 уровень', skill:12, elo:2100, ms:700 },
-  { piece:'Q', name:'5 уровень', skill:16, elo:2450, ms:1000 },
+  { piece:'P', name:'1 уровень', targetElo:1000, skill:0, elo:1000, ms:250 },
+  { piece:'N', name:'2 уровень', targetElo:1300, skill:2, elo:1300, ms:350 },
+  { piece:'B', name:'3 уровень', targetElo:1600, skill:5, elo:1600, ms:500 },
+  { piece:'R', name:'4 уровень', targetElo:1900, skill:9, elo:1900, ms:700 },
+  { piece:'Q', name:'5 уровень', targetElo:2100, skill:12, elo:2100, ms:1000 },
   { piece:'K', name:'Stockfish', skill:20, elo:null, ms:2500 },
 ];
 export function createStockfish(level, { WorkerClass = globalThis.Worker, timeoutMs = 90000 } = {}) {

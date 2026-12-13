@@ -11,7 +11,7 @@ import { createMemberBoard } from './member-board.js';
 import { createMoveHistory, historyTransition, historyKeyTarget, historySoundMove } from './move-history.js';
 import { createGameSound } from './game-sound.js';
 import { BOT_LEVELS } from './stockfish-engine.js';
-import { createLocalEngine } from './local-engine.js';
+import { createStockfish } from './stockfish-engine.js';
 import { createBotStorage } from './bot-storage.js';
 import { BOT_DEMO_SCENARIOS as scenarios } from './bot-demo-scenarios.js';
 import { cachedUserId, startSessionMonitor } from './member-session.js';
@@ -167,8 +167,8 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) stopOrbit
 
 function showLevel() {
   const bot=BOT_LEVELS[level];
-  const locked=level!==0;
-  $('bot-name').textContent=bot.name; $('bot-completed').hidden=!completedLevels.has(level+1);
+  const locked=level===5 || (level>0&&!completedLevels.has(level));
+  $('bot-name').textContent=bot.name; $('bot-elo').textContent=bot.targetElo?`≈${bot.targetElo} Эло`:'Сильнейший движок'; $('bot-completed').hidden=!completedLevels.has(level+1);
   $('bot-locked').hidden=!locked; $('bot-suspended').hidden=suspendedLevel===null;
   $('bot-play').disabled=locked || !sessionReady;
   $('bot-play').setAttribute('aria-label',locked ? `${bot.name}: временно недоступен` : 'Играть с ботом');
@@ -254,13 +254,11 @@ function updateResign() { reveal('resign-wrap',!!resignAvailable()); }
 const timer=setInterval(updateResign,1000);
 async function botMove() {
   if(!game || phase!=='playing' || chess.turn()===playerColor() || chess.isGameOver() || thinking) return;
-  if(level!==0) return;
+  if(level>=5) return;
   const current=++generation; thinking=true; status('Бот думает…');
   try {
-    if(!engine) engine=createLocalEngine();
-    const moves=chess.history({verbose:true}).map(m=>m.from+m.to+(m.promotion||''));
-    const [result]=await Promise.all([engine.search(new Chess().fen(),{ms:1000,moves}),wait(500)]);
-    const best=result.best, move={from:best.slice(0,2),to:best.slice(2,4),...(best[4]?{promotion:best[4]}:{})};
+    if(!engine) engine=createStockfish(level);
+    const [move]=await Promise.all([engine.move(chess.fen()),wait(500)]);
     if(current!==generation || phase!=='playing') return;
     cancelDrag(); selected=null; if(promotion?.premove) { promotion=null; reveal('promotion',false); } last=chess.move(move); thinking=false; draw(last); history(); if(pageVisible && !document.hidden) sound.play(last);
     if(!finishIfNeeded()) {
@@ -347,7 +345,7 @@ async function returnToSelection() {
 }
 $('retry-bot').addEventListener('click',()=>{ reveal('retry-wrap',false); void botMove(); });
 async function launch() {
-  if(phase!=='choose'||!userId||!store||!sessionReady||level!==0||$('bot-play').disabled) return;
+  if(phase!=='choose'||!userId||!store||!sessionReady||level>=5||$('bot-play').disabled) return;
   let id; try { id=randomUUID(); } catch { status('Не удалось начать партию: безопасный генератор случайных чисел недоступен.'); return; }
   sound.prime(); const current=++generation;
   game={id,player_color:Math.random()<.5?'w':'b',level:level+1,moves:[],status:'active',started_at:new Date().toISOString(),updated_at:new Date().toISOString()};
