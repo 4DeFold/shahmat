@@ -5,10 +5,16 @@ export const winExpectation = cp => 100 / (1 + Math.exp(-0.00368208 * Math.max(-
 export const moveAccuracy = loss => loss<=0?100:Math.max(0,Math.min(100,103.1668100711649 * Math.exp(-0.04354415386753951 * loss) - 3.166924740191411 + 1));
 // Approximate categories from the bounded local search, not Chess.com classifications.
 export function classifyMove(before,after,move) {
- const delta=move.color==='w' ? before.win-after.win : after.win-before.win;
- if(delta<2 && before.best===move.from+move.to+(move.promotion||''))return 'best';
- if(delta<2)return 'excellent'; if(delta<5)return 'good';
- if(delta<10)return 'inaccuracy'; if(delta<20)return 'mistake'; return 'blunder';
+ // Evaluations are stored from White's perspective. Convert both positions to
+ // the mover's perspective so Black's good moves are never judged backwards.
+ const sign=move.color==='w'?1:-1;
+ const beforeWin=sign===1?before.win:100-before.win;
+ const afterWin=sign===1?after.win:100-after.win;
+ const loss=Math.max(0,beforeWin-afterWin);
+ const best=before.best===move.from+move.to+(move.promotion||'');
+ // Lichess-style winning-chance loss thresholds: 5 / 10 / 15 percentage points.
+ if(loss<5)return best?'best':'excellent';
+ if(loss<10)return 'inaccuracy'; if(loss<15)return 'mistake'; return 'blunder';
 }
 export function summarizeReview(moves,positions) {
  const summary={w:{accuracy:null,counts:{}},b:{accuracy:null,counts:{}}}, samples={w:[],b:[]};
