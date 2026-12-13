@@ -2,20 +2,81 @@ import data from './world-map-data.js';
 
 const ns='http://www.w3.org/2000/svg';
 export function createWorldView(root) {
- const doc=root.ownerDocument, map=root.querySelector('.world-map');
- const modes=[...root.querySelectorAll('[data-world-mode]')];
- let mode='individual';
+ const doc=root.ownerDocument,win=doc.defaultView,map=root.querySelector('.world-map');
+ const modes=[...root.querySelectorAll('button[data-world-mode]')],indicator=root.querySelector('.world-mode-indicator'),back=root.querySelector('.world-back');
  const svg=(name,attributes={})=>{const node=doc.createElementNS(ns,name);for(const [key,value] of Object.entries(attributes))node.setAttribute(key,String(value));return node;};
- const grid=svg('g',{'class':'world-grid'}),gap=.8, countries=new Map();
- map.setAttribute('viewBox',`0 0 ${data.columns*data.size} ${data.rows*data.size}`);
+ const grid=svg('g',{'class':'world-grid'}),gap=.8,countries=new Map();
+ const whole=[0,0,data.columns*data.size,data.rows*data.size];
+ let mode='individual',selectedCountry=null,selectedTile=null,frame=null,indicatorFrame=null,destroyed=false,currentBox=whole.slice();
+ map.setAttribute('viewBox',whole.join(' '));
  map.style.setProperty('--map-ratio',`${data.columns} / ${data.rows}`);
  for(const [column,row,country] of data.cells){
-  if(!countries.has(country)){const group=svg('g',{'class':'world-country','data-country':country});countries.set(country,group);grid.append(group);}
-  const cell=svg('rect',{'class':'world-cell',x:column*data.size+gap/2,y:row*data.size+gap/2,width:data.size-gap,height:data.size-gap});
-  cell.style.setProperty('--wave',`${Math.round((column+row)*4)}ms`);countries.get(country).append(cell);
+  if(!countries.has(country)){
+   const name=data.names?.[country]||country,group=svg('g',{'class':'world-country','data-country':country,role:'button',tabindex:'0','aria-label':name});
+   countries.set(country,{group,name,tiles:[],minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity});grid.append(group);
+  }
+  const entry=countries.get(country),x=column*data.size,y=row*data.size,id=row*data.columns+column;
+  const tile=svg('g',{'class':'world-tile','data-cell-id':id});
+  const cell=svg('rect',{'class':'world-cell',x:x+gap/2,y:y+gap/2,width:data.size-gap,height:data.size-gap,'aria-hidden':'true'});
+  // A transparent full-size hit target bridges the visible gutters without
+  // painting over them; adjacent countries still meet at the grid boundary.
+  const hit=svg('rect',{'class':'world-hit',x,y,width:data.size,height:data.size,tabindex:'-1','aria-label':`${entry.name}, ${row+1}, ${column+1}`});
+  cell.style.setProperty('--wave',`${Math.round((column+row)*4)}ms`);tile.append(cell,hit);entry.group.append(tile);entry.tiles.push({tile,hit});
+  entry.minX=Math.min(entry.minX,x);entry.maxX=Math.max(entry.maxX,x+data.size);entry.minY=Math.min(entry.minY,y);entry.maxY=Math.max(entry.maxY,y+data.size);
  }
  map.append(grid);
- function onMode(event){const button=event.target.closest('button[data-world-mode]');if(!button||button.dataset.worldMode===mode)return;mode=button.dataset.worldMode;root.dataset.worldMode=mode;for(const item of modes)item.setAttribute('aria-pressed',String(item===button));root.classList.remove('world-switch');void root.offsetWidth;root.classList.add('world-switch');}
- root.addEventListener('click',onMode);
- return {show(){root.classList.remove('world-enter','world-switch');void root.offsetWidth;root.classList.add('world-enter');},hide(){root.classList.remove('world-enter','world-switch');},destroy(){root.removeEventListener('click',onMode);}};
+ function setBox(box){currentBox=box;map.setAttribute('viewBox',box.join(' '));}
+ function animateBox(to){
+  if(frame!==null)win.cancelAnimationFrame(frame);frame=null;
+  if(!win.requestAnimationFrame||win.matchMedia?.('(prefers-reduced-motion: reduce)').matches){setBox(to);return;}
+  const from=currentBox.slice(),start=win.performance.now(),duration=900;
+  const tick=now=>{const t=Math.max(0,Math.min(1,(now-start)/duration)),ease=1-Math.pow(1-t,4);setBox(from.map((v,i)=>v+(to[i]-v)*ease));if(t<1&&!destroyed)frame=win.requestAnimationFrame(tick);else frame=null;};
+  frame=win.requestAnimationFrame(tick);
+ }
+ function countryBox(entry){
+  const ratio=whole[2]/whole[3],width=Math.min(whole[2],Math.max((entry.maxX-entry.minX)*1.4,(entry.maxY-entry.minY)*ratio*1.4,whole[2]/8));
+  const height=width/ratio,cx=(entry.minX+entry.maxX)/2,cy=(entry.minY+entry.maxY)/2;
+  return [cx-width/2,cy-height/2,width,height];
+ }
+ function chooseCountry(country){
+  if(selectedCountry||!countries.has(country))return;
+  selectedCountry=country;root.dataset.worldCountry=country;map.classList.add('is-zoomed');back.hidden=false;
+  for(const [key,entry] of countries){const active=key===country;entry.group.classList.toggle('is-selected',active);entry.group.setAttribute('tabindex','-1');entry.group.removeAttribute('role');for(const {hit} of entry.tiles){hit.setAttribute('tabindex',active?'0':'-1');if(active)hit.setAttribute('role','button');}}
+  animateBox(countryBox(countries.get(country)));
+ }
+ function chooseTile(tile){
+  if(!selectedCountry||tile.closest('.world-country')?.dataset.country!==selectedCountry)return;
+  if(selectedTile){selectedTile.classList.remove('is-chosen');selectedTile.querySelector('.world-hit').setAttribute('aria-pressed','false');}
+  selectedTile=tile;tile.classList.add('is-chosen');tile.querySelector('.world-hit').setAttribute('aria-pressed','true');
+ }
+ function resetCountry({focus=false,animate=true}={}){
+  if(!selectedCountry)return;
+  const previous=countries.get(selectedCountry);selectedCountry=null;delete root.dataset.worldCountry;map.classList.remove('is-zoomed');back.hidden=true;
+  if(selectedTile){selectedTile.classList.remove('is-chosen');selectedTile.querySelector('.world-hit').removeAttribute('aria-pressed');selectedTile=null;}
+  for(const entry of countries.values()){entry.group.classList.remove('is-selected');entry.group.setAttribute('tabindex','0');entry.group.setAttribute('role','button');for(const {hit} of entry.tiles){hit.setAttribute('tabindex','-1');hit.removeAttribute('role');hit.removeAttribute('aria-pressed');}}
+  if(animate)animateBox(whole);else{if(frame!==null)win.cancelAnimationFrame(frame);frame=null;setBox(whole.slice());}
+  if(focus)previous.group.focus({preventScroll:true});
+ }
+ function positionIndicator(){
+  const active=modes.find(button=>button.dataset.worldMode===mode);if(!active?.offsetWidth||!active.offsetHeight)return;
+  const first=!indicator.classList.contains('is-ready');indicator.style.width=`${active.offsetWidth}px`;indicator.style.height=`${active.offsetHeight}px`;indicator.style.transform=`translate(${active.offsetLeft}px, ${active.offsetTop}px)`;if(first)void indicator.offsetWidth;indicator.classList.add('is-ready');
+ }
+ function scheduleIndicator(){if(!win.requestAnimationFrame){positionIndicator();return;}if(indicatorFrame!==null)win.cancelAnimationFrame(indicatorFrame);indicatorFrame=win.requestAnimationFrame(()=>{indicatorFrame=null;if(!destroyed)positionIndicator();});}
+ function onClick(event){
+  const button=event.target.closest('button[data-world-mode]');
+  if(button){if(button.dataset.worldMode===mode)return;mode=button.dataset.worldMode;root.dataset.worldMode=mode;for(const item of modes)item.setAttribute('aria-pressed',String(item===button));scheduleIndicator();return;}
+  if(event.target.closest('.world-back')){resetCountry({focus:true});return;}
+  const hit=event.target.closest('.world-hit');if(!hit||!map.contains(hit))return;
+  const group=hit.closest('.world-country');if(!selectedCountry)chooseCountry(group.dataset.country);else chooseTile(hit.closest('.world-tile'));
+ }
+ function onKey(event){
+  if(event.key==='Escape'&&selectedCountry){event.preventDefault();resetCountry({focus:true});return;}
+  if(event.key!=='Enter'&&event.key!==' ')return;
+  const target=event.target,group=target.closest?.('.world-country');if(!group||!map.contains(group))return;
+  if(!selectedCountry&&target===group){event.preventDefault();chooseCountry(group.dataset.country);countries.get(selectedCountry)?.tiles[0]?.hit.focus({preventScroll:true});}
+  else if(selectedCountry&&target.classList.contains('world-hit')){event.preventDefault();chooseTile(target.closest('.world-tile'));}
+ }
+ root.addEventListener('click',onClick);root.addEventListener('keydown',onKey);win.addEventListener('resize',scheduleIndicator);
+ doc.fonts?.ready.then(()=>{if(!destroyed)scheduleIndicator();});
+ return {show(){root.classList.remove('world-enter');void root.offsetWidth;root.classList.add('world-enter');scheduleIndicator();},hide(){root.classList.remove('world-enter');resetCountry({animate:false});},destroy(){destroyed=true;if(frame!==null)win.cancelAnimationFrame(frame);if(indicatorFrame!==null)win.cancelAnimationFrame(indicatorFrame);root.removeEventListener('click',onClick);root.removeEventListener('keydown',onKey);win.removeEventListener('resize',scheduleIndicator);}};
 }

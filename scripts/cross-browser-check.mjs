@@ -81,23 +81,39 @@ for(const name of requested){
    assert.ok(homeFit.scroll<=homeFit.height+1 && homeFit.rects.every(r=>r.top>=0&&r.bottom<=homeFit.height+1&&r.left>=0&&r.right<=viewport.width+1),`${name} ${viewport.width} home fit ${JSON.stringify(homeFit)}`);
    assert.equal(await page.locator('.home-poster').evaluate(el=>getComputedStyle(el).animationName),'none',`${name} reduced motion`);
    await page.locator('#dashboard-home [data-page=rating]').click(); await page.locator('#page-rating:not([hidden])').waitFor(); assert.equal(new URL(page.url()).pathname,'/rating');
-   // The world page is a non-selectable land-only square grid, including on mobile.
+   // World hit targets fill the visible gaps; country and tile selection stay local.
    await page.goto(`${base}/world`);await page.locator('#page-world').waitFor({state:'visible'});
    assert.equal(await page.locator('.world-cell').count(),1981,`${name} world land cells`);
    assert.equal(await page.locator('.world-map path').count(),0,`${name} no borders or geographic outline`);
    assert.equal(await page.locator('.world-frame').evaluate(el=>getComputedStyle(el).borderTopWidth),'1px');
    const worldCell=page.locator('.world-cell').first(),cellBox=await worldCell.boundingBox();
    assert.ok(Math.abs(cellBox.width-cellBox.height)<.15,`${name} ${viewport.width}: square map cell`);
+   const country=page.locator('.world-country[data-country="398"]'),worldHit=country.locator('.world-hit').first(),map=page.locator('.world-map');
+   const fullBox=await map.getAttribute('viewBox');
    if(!touch && viewport.width===1440){
-    await worldCell.hover();
-    assert.equal(await page.locator('.world-country:hover').count(),1,`${name} a whole country is hovered`);
-    assert.equal(await worldCell.locator('..').evaluate(el=>getComputedStyle(el).opacity),'1',`${name} hovered country stays unchanged`);
+    await worldHit.hover();
+    assert.equal(await country.evaluate(el=>el.matches(':hover')),true,`${name} whole country hovered`);
     assert.equal(await page.locator('.world-country:not(:hover)').first().evaluate(el=>getComputedStyle(el).opacity),'0.55',`${name} other countries fade`);
-    await page.mouse.move(0,0);
-    assert.equal(await page.locator('.world-country').nth(1).evaluate(el=>getComputedStyle(el).opacity),'1',`${name} fade clears after leaving map`);
+    // The hit target also covers the gap outside the painted square.
+    const gap=await worldHit.evaluate(hit=>{const visible=hit.previousElementSibling,hr=hit.getBoundingClientRect(),vr=visible.getBoundingClientRect();return {x:(hr.left+vr.left)/2,y:(hr.top+hr.bottom)/2}});
+    await page.mouse.move(gap.x,gap.y);
+    assert.equal(await country.evaluate(el=>el.matches(':hover')),true,`${name} country hovered in the gap`);
+    await worldHit.click();
+   } else {
+    await worldHit.evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
    }
-   await worldCell.evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
-   assert.equal(await page.locator('.world-cell.is-selected').count(),0);
+   assert.equal(await page.locator('#page-world').getAttribute('data-world-country'),'398');
+   assert.notEqual(await map.getAttribute('viewBox'),fullBox,`${name} country zoom`);
+   assert.equal(await page.locator('.world-country:not(.is-selected)').first().evaluate(el=>getComputedStyle(el).opacity),'0.55');
+   if(!touch && viewport.width===1440){
+    await worldHit.hover();
+    assert.equal(await country.locator('.world-tile:not(:hover)').first().evaluate(el=>getComputedStyle(el).opacity),'0.55',`${name} other tiles fade`);
+    await worldHit.click();
+   }else await worldHit.evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
+   assert.equal(await worldHit.getAttribute('aria-pressed'),'true');
+   assert.equal(await page.locator('.world-tile.is-chosen').count(),1);
+   await page.locator('.world-back').evaluate(el=>el.click());
+   assert.equal(await map.getAttribute('viewBox'),fullBox);
    await press(page.locator('button[data-world-mode=clans]'));
    assert.equal(await page.locator('button[data-world-mode=clans]').getAttribute('aria-pressed'),'true');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${name} world horizontal overflow`);

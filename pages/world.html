@@ -1,12 +1,13 @@
 <section class="world-page" id="page-world" data-view="world" hidden aria-labelledby="page-world-title">
   <header class="world-header">
-    <h2 id="page-world-title" tabindex="-1">Мир<span>.</span></h2>
+    <div class="world-heading"><button type="button" class="world-back" hidden aria-label="Вернуться к карте мира"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button><h2 id="page-world-title" tabindex="-1">Мир<span>.</span></h2></div>
     <div class="world-modes" role="group" aria-label="Режим карты">
+      <span class="world-mode-indicator" aria-hidden="true"></span>
       <button type="button" class="world-mode" data-world-mode="individual" aria-pressed="true">Индивидуал</button>
       <button type="button" class="world-mode" data-world-mode="clans" aria-pressed="false">Кланы</button>
     </div>
   </header>
   <div class="world-stage">
-    <div class="world-frame"><svg class="world-map" role="img" aria-label="Карта мира с границами стран"></svg></div>
+    <div class="world-frame"><svg class="world-map" role="group" aria-label="Карта мира"></svg></div>
   </div>
 </section>
