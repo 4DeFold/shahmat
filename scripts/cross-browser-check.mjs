@@ -81,6 +81,18 @@ for(const name of requested){
    assert.ok(homeFit.scroll<=homeFit.height+1 && homeFit.rects.every(r=>r.top>=0&&r.bottom<=homeFit.height+1&&r.left>=0&&r.right<=viewport.width+1),`${name} ${viewport.width} home fit ${JSON.stringify(homeFit)}`);
    assert.equal(await page.locator('.home-poster').evaluate(el=>getComputedStyle(el).animationName),'none',`${name} reduced motion`);
    await page.locator('#dashboard-home [data-page=rating]').click(); await page.locator('#page-rating:not([hidden])').waitFor(); assert.equal(new URL(page.url()).pathname,'/rating');
+   // The world page is a non-selectable land-only square grid, including on mobile.
+   await page.goto(`${base}/world`);await page.locator('#page-world').waitFor({state:'visible'});
+   assert.equal(await page.locator('.world-cell').count(),972,`${name} world land cells`);
+   assert.equal(await page.locator('.world-coast').count(),0,`${name} no geographic outline`);
+   assert.equal(await page.locator('.world-frame').evaluate(el=>getComputedStyle(el).borderTopWidth),'1px');
+   const worldCell=page.locator('.world-cell').first(),cellBox=await worldCell.boundingBox();
+   assert.ok(Math.abs(cellBox.width-cellBox.height)<.15,`${name} ${viewport.width}: square map cell`);
+   await worldCell.evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
+   assert.equal(await page.locator('.world-cell.is-selected').count(),0);
+   await press(page.locator('[data-world-mode=clans]'));
+   assert.equal(await page.locator('[data-world-mode=clans]').getAttribute('aria-pressed'),'true');
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${name} world horizontal overflow`);
    for(const route of ['rating','profile','settings','help']){
     await page.goto(`${base}/${route}`);await page.locator(`#page-${route}`).waitFor({state:'visible'});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${name} ${viewport.width} ${route}: horizontal overflow`);

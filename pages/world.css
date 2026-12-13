@@ -6,19 +6,17 @@
 .world-mode{border:0;background:transparent;color:var(--foreground);padding:11px 22px;min-height:44px;cursor:pointer;font:16px 'Charis SIL',Georgia,serif;transition:background-color .25s,color .25s}
 .world-mode+.world-mode{border-left:1px solid var(--foreground)}
 .world-mode[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
-.world-mode:focus-visible,.world-map:focus-visible{outline:2px solid var(--foreground);outline-offset:4px}
+.world-mode:focus-visible{outline:2px solid var(--foreground);outline-offset:4px}
 @media(hover:hover){.world-mode:hover:not([aria-pressed=true]){background:var(--surface)}}
-.world-stage{width:100%;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.world-map{display:block;width:100%;max-height:calc(100dvh - 210px);aspect-ratio:2/1;overflow:visible;touch-action:manipulation}
-.world-cell{fill:var(--surface);stroke:color-mix(in srgb,var(--foreground) 18%,transparent);stroke-width:1;transition:fill .22s ease,stroke .22s ease;cursor:pointer}
-.world-cell.is-land{fill:color-mix(in srgb,var(--accent) 34%,var(--surface-raised))}
-.world-cell.is-selected{fill:var(--accent);stroke:var(--foreground);stroke-width:2}
-.world-coast,.world-borders{fill:none;stroke:var(--foreground);pointer-events:none;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
-.world-coast{stroke-width:1;opacity:.78}.world-borders{stroke-width:.65;opacity:.6}
-@media(hover:hover){.world-cell:hover{fill:var(--accent);stroke:var(--foreground);stroke-width:2}}
+.world-stage{width:100%;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.world-frame{width:100%;border:1px solid var(--foreground);padding:clamp(12px,2vw,28px);display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+.world-map{display:block;width:100%;max-height:calc(100dvh - 270px);aspect-ratio:var(--map-ratio);overflow:visible}
+.world-cell{fill:color-mix(in srgb,var(--accent) 55%,var(--surface-raised))}
+/* Country boundaries are snapped to the gutters, never drawn over cells. */
+.world-country-borders{fill:none;stroke:var(--foreground);stroke-width:1.15;pointer-events:none}
 .world-enter .world-header{animation:world-heading .65s cubic-bezier(.22,1,.36,1) both}
 .world-enter .world-cell{animation:world-cell-in .55s ease both;animation-delay:var(--wave)}
-.world-enter :is(.world-coast,.world-borders){animation:world-lines-in 1.1s ease .3s both}
+.world-enter .world-country-borders{animation:world-lines-in 1.1s ease .3s both}
 .world-switch .world-map{animation:world-switch .4s ease both}
 @keyframes world-heading{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes world-cell-in{from{opacity:0}to{opacity:1}}
@@ -29,3 +27,8 @@
 @media(prefers-reduced-motion:reduce){.world-page *{animation:none!important;transition:none!important}}
 /* The map uses the entire area beside the rail rather than the dashboard's text-width cap. */
 .landing:has(.dashboard:not([hidden]) #page-world:not([hidden])) .dashboard{width:100%}
+
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ #nav-world:hover .sidebar-icon svg{animation:world-globe-spin 1.8s linear infinite;transform-origin:center}
+}
+@keyframes world-globe-spin{to{transform:rotateY(360deg)}}
