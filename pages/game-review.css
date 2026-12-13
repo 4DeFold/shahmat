@@ -59,3 +59,21 @@
 .game-rail #move-list .history-piece {opacity:1;border-radius:4px;padding:1px;filter:drop-shadow(0 0 1px #0008)}
 .game-rail #move-list .history-piece[data-side=w] {background:var(--board-dark)}
 .game-rail #move-list .history-piece[data-side=b] {background:var(--board-light)}
+
+/* Compact original SVG move glyphs; avoid emoji/platform-dependent stickers. */
+.review-mark-icon{display:block;width:72%;height:72%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.review-legend-mark{color:#fff;background:transparent!important}
+.review-legend-mark .review-mark-icon{width:100%;height:100%}
+.review-move-mark{box-shadow:0 1px 3px #0005}
+.review-move-mark[data-type=best]{background:#418c58}
+.review-board-mark{width:clamp(20px,38%,32px);height:clamp(20px,38%,32px);right:3px;bottom:3px;border:2px solid #fff;outline:2px solid currentColor;outline-offset:1px;box-shadow:0 2px 8px #000a;animation:review-mark-pop .42s cubic-bezier(.2,1.5,.4,1) both}
+.review-board-mark .review-mark-icon{width:74%;height:74%;color:#fff;filter:drop-shadow(0 1px 1px #0008)}
+.review-board-mark[data-type=best]{background:#31834b;color:#31834b}
+.review-board-mark[data-type=inaccuracy]{background:#b18416;color:#b18416}
+.review-board-mark[data-type=mistake]{background:#c5782e;color:#c5782e}
+.review-board-mark[data-type=blunder]{background:#c44343;color:#c44343}
+.review-board-mark::after{content:"";position:absolute;inset:-5px;border:2px solid currentColor;border-radius:50%;animation:review-mark-ring 1.2s ease-out infinite;pointer-events:none}
+@keyframes review-mark-pop{0%{transform:scale(.35) rotate(calc(-1 * var(--board-angle)));opacity:0}65%{transform:scale(1.18) rotate(calc(-1 * var(--board-angle)));opacity:1}100%{transform:scale(1) rotate(calc(-1 * var(--board-angle)));opacity:1}}
+@keyframes review-mark-ring{0%{transform:scale(.7);opacity:.8}100%{transform:scale(1.7);opacity:0}}
+.board.black .review-board-mark{left:3px;top:3px;right:auto;bottom:auto}
+@media(prefers-reduced-motion:reduce){.review-board-mark,.review-board-mark::after{animation:none!important}}
