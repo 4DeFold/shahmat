@@ -13,6 +13,7 @@ import {createMoveHistory,historyTransition,historySoundMove,historyKeyTarget} f
 import {createRollingClock} from './rolling-clock.js';
 import {startSpectatorPresence} from './spectator-presence.js';
 import {createClockSync} from './clock-sync.js';
+import {reconcileWatchCards} from './watch-list.js';
 import {formatClock} from './member-game.js';
 import './game-theme.js';
 const sound=createGameSound(window);
@@ -48,7 +49,20 @@ $('watch-tabs').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Ho
 window.addEventListener('resize',renderTabs);
 new MutationObserver(()=>{if(stopFibers){fibers.stop();fibers.start();}}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 function syncEmpty(){const empty=visible&&!document.hidden&&!selected&&modeCounts.length===0;$('watch-empty').hidden=!empty;if(empty)fibers.start();else fibers.stop();}
-function renderList(){const list=$('game-list'), scroll=list.scrollTop, existing=new Map([...list.children].map(el=>[el.dataset.gameId,el]));for(const row of rows){let b=existing.get(row.id);if(!b){b=document.createElement('button');b.type='button';b.dataset.gameId=row.id;const grid=document.createElement('span');grid.className='watch-mini';const title=document.createElement('strong');const sub=document.createElement('small');b.append(grid,title,sub);b.addEventListener('click',()=>select(row.id));}b.setAttribute('aria-current',String(row.id===selected));const grid=b.querySelector('.watch-mini');grid.hidden=!!selected;if(!selected&&row.fen&&grid.dataset.version!==String(row.version??''))miniPosition(row,grid);b.querySelector('strong').textContent=`${row.white_name} — ${row.black_name}`;b.querySelector('small').textContent=`${labels[row.mode]||row.mode} · ${Math.ceil(row.move_count/2)} ходов`;list.append(b);existing.delete(row.id);}for(const b of existing.values())b.remove();list.scrollTop=scroll;$('watch-more').hidden=rows.length<pages*50;}
+function renderList(){
+ const list=$('game-list'),scroll=list.scrollTop;
+ reconcileWatchCards(list,rows,{
+  create(row){const b=document.createElement('button');b.type='button';const grid=document.createElement('span');grid.className='watch-mini';const title=document.createElement('strong'),sub=document.createElement('small');b.append(grid,title,sub);b.addEventListener('click',()=>select(row.id));return b;},
+  update(b,row){
+   b.setAttribute('aria-current',String(row.id===selected));const grid=b.querySelector('.watch-mini');grid.hidden=!!selected;
+   if(!selected&&row.fen&&grid.dataset.version!==String(row.version??''))miniPosition(row,grid);
+   const title=`${row.white_name} — ${row.black_name}`,sub=`${labels[row.mode]||row.mode} · ${Math.ceil(row.move_count/2)} ходов`;
+   if(b.querySelector('strong').textContent!==title)b.querySelector('strong').textContent=title;
+   if(b.querySelector('small').textContent!==sub)b.querySelector('small').textContent=sub;
+  }
+ });
+ list.scrollTop=scroll;$('watch-more').hidden=rows.length<pages*50;
+}
 async function loadList(expected){
  const counts=await client.rpc('spectator_modes');if(counts.error||!Array.isArray(counts.data))throw counts.error||Error('invalid modes');if(expected!==seq)return;modeCounts=counts.data.filter(row=>Number(row.game_count)>0);renderTabs();let all=[];
  for(let i=0;i<pages;i++){const {data,error}=await client.rpc('spectator_games_sorted',{p_mode:selectedMode,p_offset:i*50});if(error||!Array.isArray(data))throw error||Error('invalid list');all.push(...data);if(data.length<50)break;}
