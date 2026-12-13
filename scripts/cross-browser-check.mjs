@@ -83,11 +83,19 @@ for(const name of requested){
    await page.locator('#dashboard-home [data-page=rating]').click(); await page.locator('#page-rating:not([hidden])').waitFor(); assert.equal(new URL(page.url()).pathname,'/rating');
    // The world page is a non-selectable land-only square grid, including on mobile.
    await page.goto(`${base}/world`);await page.locator('#page-world').waitFor({state:'visible'});
-   assert.equal(await page.locator('.world-cell').count(),972,`${name} world land cells`);
-   assert.equal(await page.locator('.world-coast').count(),0,`${name} no geographic outline`);
+   assert.equal(await page.locator('.world-cell').count(),1981,`${name} world land cells`);
+   assert.equal(await page.locator('.world-map path').count(),0,`${name} no borders or geographic outline`);
    assert.equal(await page.locator('.world-frame').evaluate(el=>getComputedStyle(el).borderTopWidth),'1px');
    const worldCell=page.locator('.world-cell').first(),cellBox=await worldCell.boundingBox();
    assert.ok(Math.abs(cellBox.width-cellBox.height)<.15,`${name} ${viewport.width}: square map cell`);
+   if(!touch){
+    await worldCell.hover({force:true});
+    assert.equal(await page.locator('.world-country:hover').count(),1,`${name} a whole country is hovered`);
+    assert.equal(await worldCell.locator('..').evaluate(el=>getComputedStyle(el).opacity),'1',`${name} hovered country stays unchanged`);
+    assert.equal(await page.locator('.world-country:not(:hover)').first().evaluate(el=>getComputedStyle(el).opacity),'0.55',`${name} other countries fade`);
+    await page.mouse.move(0,0);
+    assert.equal(await page.locator('.world-country').nth(1).evaluate(el=>getComputedStyle(el).opacity),'1',`${name} fade clears after leaving map`);
+   }
    await worldCell.evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
    assert.equal(await page.locator('.world-cell.is-selected').count(),0);
    await press(page.locator('button[data-world-mode=clans]'));
