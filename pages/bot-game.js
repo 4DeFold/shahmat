@@ -190,7 +190,7 @@ $('bot-prev').addEventListener('click',()=>switchLevel(level-1)); $('bot-next').
 const review=createGameReview({document,frame:$('target-board'),host:$('moves').parentElement,onSelect:showHistory});let reviewKey=null;
 let activityPending=false;
 async function reportBotActivity(){
- if(destroyed||!pageVisible||document.hidden||phase!=='playing'||!userId||!game||game.status!=='active'||activityPending)return;
+ if(destroyed||document.hidden||phase!=='playing'||!userId||!game||game.status!=='active'||activityPending)return;
  activityPending=true;try{await supabase.rpc('social_bot_heartbeat',{p_game:game.id}).abortSignal(AbortSignal.timeout(4000));}catch{}finally{activityPending=false;}
 }
 const activityTimer=setInterval(reportBotActivity,12000);
