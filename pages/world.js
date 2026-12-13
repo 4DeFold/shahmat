@@ -1,12 +1,15 @@
 import data from './world-map-data.js';
+import {createWorldGame} from './world-game.js';
+import {renderTerritory} from './world-territory.js';
 
 const ns='http://www.w3.org/2000/svg';
-export function createWorldView(root) {
+export function createWorldView(root,client=null) {
  const doc=root.ownerDocument,win=doc.defaultView,map=root.querySelector('.world-map');
  const modes=[...root.querySelectorAll('button[data-world-mode]')],indicator=root.querySelector('.world-mode-indicator'),back=root.querySelector('.world-back');
  const svg=(name,attributes={})=>{const node=doc.createElementNS(ns,name);for(const [key,value] of Object.entries(attributes))node.setAttribute(key,String(value));return node;};
  const grid=svg('g',{'class':'world-grid'}),gap=.8,countries=new Map();
  const whole=[0,0,data.columns*data.size,data.rows*data.size];
+ let gameView=null;
  let mode='individual',selectedCountry=null,selectedTile=null,frame=null,indicatorFrame=null,destroyed=false,currentBox=whole.slice(),press=null,suppressPointerClick=false;
  map.setAttribute('viewBox',whole.join(' '));
  map.style.setProperty('--map-ratio',`${data.columns} / ${data.rows}`);
@@ -25,6 +28,12 @@ export function createWorldView(root) {
   entry.minX=Math.min(entry.minX,x);entry.maxX=Math.max(entry.maxX,x+data.size);entry.minY=Math.min(entry.minY,y);entry.maxY=Math.max(entry.maxY,y+data.size);
  }
  map.append(grid);
+ let territorySequence=0;
+ async function refreshTerritory(){
+  if(!client)return;const seq=++territorySequence;
+  try{const {data:rows,error}=await client.rpc('world_territory').range(0,1999);if(!destroyed&&seq===territorySequence&&!error)renderTerritory(map,rows,data);}catch{/* Keep the map usable when offline. */}
+ }
+ if(client)gameView=createWorldGame(root,client,{onChange:refreshTerritory,onClose(){if(selectedTile){selectedTile.classList.remove('is-chosen');selectedTile.querySelector('.world-hit').setAttribute('aria-pressed','false');selectedTile=null;}}});
  function setBox(box){currentBox=box;map.setAttribute('viewBox',box.join(' '));}
  function animateBox(to){
   if(frame!==null)win.cancelAnimationFrame(frame);frame=null;
@@ -48,9 +57,11 @@ export function createWorldView(root) {
   if(!selectedCountry||tile.closest('.world-country')?.dataset.country!==selectedCountry)return;
   if(selectedTile){selectedTile.classList.remove('is-chosen');selectedTile.querySelector('.world-hit').setAttribute('aria-pressed','false');}
   selectedTile=tile;tile.classList.add('is-chosen');tile.querySelector('.world-hit').setAttribute('aria-pressed','true');
+  if(gameView&&mode==='individual')void gameView.open(tile);
  }
  function resetCountry({focus=false,animate=true}={}){
   if(!selectedCountry)return;
+  gameView?.close();
   const previous=countries.get(selectedCountry);selectedCountry=null;delete root.dataset.worldCountry;map.classList.remove('is-zoomed');back.hidden=true;
   if(selectedTile){selectedTile.classList.remove('is-chosen');selectedTile.querySelector('.world-hit').removeAttribute('aria-pressed');selectedTile=null;}
   for(const entry of countries.values()){entry.group.classList.remove('is-selected');entry.group.setAttribute('tabindex','0');entry.group.setAttribute('role','button');for(const {hit} of entry.tiles){hit.setAttribute('tabindex','-1');hit.removeAttribute('role');hit.removeAttribute('aria-pressed');}}
@@ -86,13 +97,13 @@ export function createWorldView(root) {
  function onClick(event){
   if(suppressPointerClick&&event.detail!==0){event.preventDefault();return;}
   const button=event.target.closest('button[data-world-mode]');
-  if(button){if(button.dataset.worldMode===mode)return;mode=button.dataset.worldMode;root.dataset.worldMode=mode;for(const item of modes)item.setAttribute('aria-pressed',String(item===button));scheduleIndicator();return;}
-  if(event.target.closest('.world-back')){resetCountry({focus:true});return;}
+  if(button){if(button.dataset.worldMode===mode)return;gameView?.close();mode=button.dataset.worldMode;root.dataset.worldMode=mode;for(const item of modes)item.setAttribute('aria-pressed',String(item===button));scheduleIndicator();return;}
+  if(event.target.closest('.world-back')){if(!gameView?.close())resetCountry({focus:true});return;}
   const hit=event.target.closest('.world-hit');if(!hit||!map.contains(hit))return;
   selectHit(hit);
  }
  function onKey(event){
-  if(event.key==='Escape'&&selectedCountry){event.preventDefault();resetCountry({focus:true});return;}
+  if(event.key==='Escape'&&selectedCountry){event.preventDefault();if(!gameView?.close())resetCountry({focus:true});return;}
   if(event.key!=='Enter'&&event.key!==' ')return;
   const target=event.target,group=target.closest?.('.world-country');if(!group||!map.contains(group))return;
   if(!selectedCountry&&target===group){event.preventDefault();chooseCountry(group.dataset.country);countries.get(selectedCountry)?.tiles[0]?.hit.focus({preventScroll:true});}
@@ -100,5 +111,5 @@ export function createWorldView(root) {
  }
  map.addEventListener('pointerdown',onPointerDown);map.addEventListener('pointerup',onPointerUp);map.addEventListener('pointercancel',onPointerCancel);root.addEventListener('click',onClick);root.addEventListener('keydown',onKey);win.addEventListener('resize',scheduleIndicator);
  doc.fonts?.ready.then(()=>{if(!destroyed)scheduleIndicator();});
- return {show(){root.classList.remove('world-enter');void root.offsetWidth;root.classList.add('world-enter');scheduleIndicator();},hide(){root.classList.remove('world-enter');resetCountry({animate:false});},destroy(){destroyed=true;if(frame!==null)win.cancelAnimationFrame(frame);if(indicatorFrame!==null)win.cancelAnimationFrame(indicatorFrame);map.removeEventListener('pointerdown',onPointerDown);map.removeEventListener('pointerup',onPointerUp);map.removeEventListener('pointercancel',onPointerCancel);root.removeEventListener('click',onClick);root.removeEventListener('keydown',onKey);win.removeEventListener('resize',scheduleIndicator);}};
+ return {show(){void refreshTerritory();root.classList.remove('world-enter');void root.offsetWidth;root.classList.add('world-enter');scheduleIndicator();},hide(){root.classList.remove('world-enter');resetCountry({animate:false});},destroy(){destroyed=true;gameView?.destroy();if(frame!==null)win.cancelAnimationFrame(frame);if(indicatorFrame!==null)win.cancelAnimationFrame(indicatorFrame);map.removeEventListener('pointerdown',onPointerDown);map.removeEventListener('pointerup',onPointerUp);map.removeEventListener('pointercancel',onPointerCancel);root.removeEventListener('click',onClick);root.removeEventListener('keydown',onKey);win.removeEventListener('resize',scheduleIndicator);}};
 }

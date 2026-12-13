@@ -82,6 +82,11 @@ for(const name of requested){
    assert.equal(await page.locator('.home-poster').evaluate(el=>getComputedStyle(el).animationName),'none',`${name} reduced motion`);
    await page.locator('#dashboard-home [data-page=rating]').click(); await page.locator('#page-rating:not([hidden])').waitFor(); assert.equal(new URL(page.url()).pathname,'/rating');
    // World hit targets fill the visible gaps; country and tile selection stay local.
+   await page.route('**/functions/v1/world-game',async route=>{
+    const request=route.request();if(request.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'}});
+    const body=request.postDataJSON(),moves=body.action==='move'?['e4','e5']:[];
+    return route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:JSON.stringify({game:{id:'12345678-1234-1234-1234-123456789abc',moves,version:moves.length?1:0,status:'active'}})});
+   });
    await page.goto(`${base}/world`);await page.locator('#page-world').waitFor({state:'visible'});
    assert.equal(await page.locator('.world-cell').count(),1981,`${name} world land cells`);
    assert.equal(await page.locator('.world-map path').count(),0,`${name} no borders or geographic outline`);
@@ -113,6 +118,7 @@ for(const name of requested){
     await worldHit.evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
    }
    assert.equal(await page.locator('#page-world').getAttribute('data-world-country'),'398');
+   await page.waitForFunction(original=>document.querySelector('.world-map').getAttribute('viewBox')!==original,fullBox);
    assert.notEqual(await map.getAttribute('viewBox'),fullBox,`${name} country zoom`);
    assert.equal(await page.locator('.world-country:not(.is-selected)').first().evaluate(el=>getComputedStyle(el).opacity),'0.27');
    if(!touch && viewport.width===1440){
@@ -122,8 +128,12 @@ for(const name of requested){
    }else await worldHit.evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
    assert.equal(await worldHit.getAttribute('aria-pressed'),'true');
    assert.equal(await page.locator('.world-tile.is-chosen').count(),1);
+   await page.locator('.world-game:not([hidden]) .square').first().waitFor();
    await page.locator('.world-back').evaluate(el=>el.click());
+   await page.locator('.world-back').evaluate(el=>el.click());
+   await page.waitForFunction(original=>document.querySelector('.world-map').getAttribute('viewBox')===original,fullBox);
    assert.equal(await map.getAttribute('viewBox'),fullBox);
+   await page.unroute('**/functions/v1/world-game');
    await press(page.locator('button[data-world-mode=clans]'));
    assert.equal(await page.locator('button[data-world-mode=clans]').getAttribute('aria-pressed'),'true');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${name} world horizontal overflow`);
