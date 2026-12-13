@@ -15,7 +15,7 @@ test('territory is awarded atomically only by the trusted arbiter',async()=>{
    insert into auth.users values('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002');
    insert into public.world_cells values(1),(2);
    insert into public.profiles values('00000000-0000-0000-0000-000000000001','Alice'),('00000000-0000-0000-0000-000000000002','Bob');`);
-  await db.exec(await readFile('supabase/migrations/20261214120000_world_claims.sql','utf8'));
+  await db.exec(await readFile('supabase/migrations/20261213124727_world_claims.sql','utf8'));
   const run=async(sql,params=[]) => (await db.query(sql,params)).rows[0];
   assert.deepEqual(await run(`select has_table_privilege('authenticated','public.world_ownership','insert') allowed,has_function_privilege('authenticated','public.world_game_commit(uuid,uuid,integer,text[],text)','execute') exec`),{allowed:false,exec:false});
   const a='00000000-0000-0000-0000-000000000001',b='00000000-0000-0000-0000-000000000002';
