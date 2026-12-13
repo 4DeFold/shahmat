@@ -14,7 +14,7 @@
     .sidebar-item:hover .sidebar-icon :is(svg, img) { scale: 1.14; rotate: -8deg; }
     #nav-archive:hover .sidebar-icon svg, #nav-play:hover .sidebar-icon svg { rotate: 0deg; translate: 0 -2px; }
     #nav-puzzles:hover .sidebar-icon svg { rotate: 90deg; scale: 1.05; }
-    #nav-watch:hover .sidebar-icon svg { rotate: 0deg; scale: 1.18 .9; }
+    #nav-watch:hover .sidebar-icon svg, #nav-world:hover .sidebar-icon svg { rotate: 0deg; scale: 1.18 .9; }
     #nav-bot:hover .sidebar-icon svg { rotate: 8deg; }
     .sidebar-account-toggle:hover .sidebar-icon :is(img, svg) { scale: 1.08; rotate: 4deg; }
     .account-menu :is(button, a):hover { translate: 3px 0; }

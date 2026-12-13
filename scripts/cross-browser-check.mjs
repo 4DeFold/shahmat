@@ -81,6 +81,100 @@ for(const name of requested){
    assert.ok(homeFit.scroll<=homeFit.height+1 && homeFit.rects.every(r=>r.top>=0&&r.bottom<=homeFit.height+1&&r.left>=0&&r.right<=viewport.width+1),`${name} ${viewport.width} home fit ${JSON.stringify(homeFit)}`);
    assert.equal(await page.locator('.home-poster').evaluate(el=>getComputedStyle(el).animationName),'none',`${name} reduced motion`);
    await page.locator('#dashboard-home [data-page=rating]').click(); await page.locator('#page-rating:not([hidden])').waitFor(); assert.equal(new URL(page.url()).pathname,'/rating');
+   // World hit targets fill the visible gaps; country and tile selection stay local.
+   let worldStarts=0;
+   await page.route('**/functions/v1/world-game',async route=>{
+    const request=route.request();if(request.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST, OPTIONS'}});
+    const body=request.postDataJSON(),moves=body.action==='move'?(body.from==='g1'?['e4','e5','Nf3','Nc6']:['e4','e5']):[];if(body.action==='start')worldStarts++;
+    return route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:JSON.stringify({game:{id:'12345678-1234-1234-1234-123456789abc',moves,version:moves.length/2,status:'active'}})});
+   });
+   await page.goto(`${base}/world`);await page.locator('#page-world').waitFor({state:'visible'});
+   assert.equal(await page.locator('.world-cell').count(),1981,`${name} world land cells`);
+   assert.equal(await page.locator('.world-map path').count(),0,`${name} no borders or geographic outline`);
+   assert.equal(await page.locator('.world-frame').evaluate(el=>getComputedStyle(el).borderTopWidth),'1px');
+   const worldCell=page.locator('.world-cell').first(),cellBox=await worldCell.boundingBox();
+   assert.ok(Math.abs(cellBox.width-cellBox.height)<.15,`${name} ${viewport.width}: square map cell`);
+   const country=page.locator('.world-country[data-country="398"]'),worldHit=country.locator('.world-hit').first(),map=page.locator('.world-map');
+   const fullBox=await map.getAttribute('viewBox');
+   if(!touch && viewport.width===1440){
+    await worldHit.hover();
+    assert.equal(await country.evaluate(el=>el.matches(':hover')),true,`${name} whole country hovered`);
+    assert.equal(await page.locator('.world-country:not(:hover)').first().evaluate(el=>getComputedStyle(el).opacity),'0.55',`${name} other countries fade`);
+    // The hit target also covers the gap outside the painted square.
+    const gap=await worldHit.evaluate(hit=>{const visible=hit.previousElementSibling,hr=hit.getBoundingClientRect(),vr=visible.getBoundingClientRect();return {x:(hr.left+vr.left)/2,y:(hr.top+hr.bottom)/2}});
+    await page.mouse.move(gap.x,gap.y);
+    assert.equal(await country.evaluate(el=>el.matches(':hover')),true,`${name} country hovered in the gap`);
+    // Physical trackpad-style press, with a small movement while held.
+    // The shared press effect must not scale the SVG country (which used
+    // to move the hit target away from a held trackpad click).
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    const point=await worldHit.boundingBox(), countryBefore=await country.boundingBox();
+    await page.mouse.move(point.x+point.width/2,point.y+point.height/2);
+    await page.mouse.down();await page.waitForTimeout(180);
+    const countryPressed=await country.boundingBox();
+    assert.ok(Math.abs(countryPressed.x-countryBefore.x)<.1&&Math.abs(countryPressed.width-countryBefore.width)<.1,`${name} country must not wobble while pressed`);
+    await page.mouse.move(point.x+point.width/2+3,point.y+point.height/2+2);await page.mouse.up();
+    await page.emulateMedia({reducedMotion:'reduce'});
+   } else {
+    await worldHit.evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
+   }
+   assert.equal(await page.locator('#page-world').getAttribute('data-world-country'),'398');
+   await page.waitForFunction(original=>document.querySelector('.world-map').getAttribute('viewBox')!==original,fullBox);
+   assert.notEqual(await map.getAttribute('viewBox'),fullBox,`${name} country zoom`);
+   assert.equal(await page.locator('.world-country:not(.is-selected)').first().evaluate(el=>getComputedStyle(el).opacity),'0.27');
+   assert.equal(await page.locator('.world-country:not(.is-selected) .world-hit').first().evaluate(el=>getComputedStyle(el).pointerEvents),'all',`${name} neighboring countries remain clickable`);
+   if(!touch && viewport.width===1440){
+    await worldHit.hover();
+    assert.equal(await country.locator('.world-tile:not(:hover)').first().evaluate(el=>getComputedStyle(el).opacity),'0.55',`${name} other tiles fade`);
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.evaluate(()=>{window.__worldFrames=[];window.__worldCapture=true;function capture(){if(!window.__worldCapture)return;const map=document.querySelector('.world-map'),game=document.querySelector('.world-game'),cell=document.querySelector('.world-tile.is-chosen .world-cell');if(!game.hidden&&cell&&map.style.transform){const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}};window.__worldFrames.push({cell:rect(cell),board:rect(game.querySelector('.board')),opacity:+getComputedStyle(map).opacity,boardOpacity:+getComputedStyle(game.querySelector('.world-game-board-wrap')).opacity,matrix:getComputedStyle(map).transform});}requestAnimationFrame(capture)}requestAnimationFrame(capture)});
+    await worldHit.click();
+    await page.waitForTimeout(120);
+    const flight=await page.evaluate(()=>{const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}};return {cell:rect(document.querySelector('.world-tile.is-chosen .world-cell')),board:rect(document.querySelector('.world-game .board')),opacity:+getComputedStyle(document.querySelector('.world-map')).opacity,rail:document.querySelector('.world-game-rail').style.clipPath}});
+    assert.ok(Math.abs(flight.cell.x-flight.board.x)<2&&Math.abs(flight.cell.y-flight.board.y)<2&&Math.abs(flight.cell.width-flight.board.width)<2,`${name} board follows selected map cell ${JSON.stringify(flight)}`);
+    assert.ok(flight.opacity<1&&flight.opacity>0&&flight.rail.includes('inset'),`${name} coordinated map fade and rail reveal`);
+    await page.waitForTimeout(1000);
+    const samples=await page.evaluate(()=>{window.__worldCapture=false;return window.__worldFrames.filter(f=>f.opacity>.05&&f.opacity<.95)});
+    assert.ok(samples.length>1,`${name} captures intermediate world frames`);
+    for(const f of samples){assert.ok(f.boardOpacity>0&&f.boardOpacity<1&&Math.abs(f.boardOpacity+f.opacity-1)<.01,`${name} board fades in with the map ${JSON.stringify(f)}`);const matrix=f.matrix.match(/^matrix\(([^)]+)\)$/)?.[1].split(',').map(Number);assert.ok(matrix&&Math.abs(matrix[0]-matrix[3])<.0001,`${name} map has uniform scale ${f.matrix}`);for(const k of ['x','y','width','height'])assert.ok(Math.abs(f.cell[k]-f.board[k])<1.5,`${name} cell and board stay aligned ${JSON.stringify(f)}`);assert.ok(Math.abs(f.cell.width-f.cell.height)<1,`${name} cell stays square ${JSON.stringify(f)}`);}
+    await page.emulateMedia({reducedMotion:'reduce'});
+   }else await worldHit.evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
+   assert.equal(await worldHit.getAttribute('aria-pressed'),'true');
+   assert.equal(await page.locator('.world-tile.is-chosen').count(),1);
+   await page.locator('.world-game:not([hidden]) .square').first().waitFor();
+   assert.equal(await map.evaluate(el=>getComputedStyle(el).opacity),'0',`${name} map fades away`);
+   assert.equal(await page.locator('.world-game-back').isVisible(),true);
+   assert.equal(await page.locator('.world-game-board-wrap').evaluate(el=>getComputedStyle(el).opacity),'1',`${name} board remains visible after entry`);
+   assert.equal(await page.locator('.world-header').evaluate(el=>getComputedStyle(el).opacity),'0',`${name} world heading hidden during a game`);
+   if(viewport.width===1440){const layout=await page.evaluate(()=>{const r=s=>{const x=document.querySelector(s).getBoundingClientRect();return {left:x.left,right:x.right,top:x.top,bottom:x.bottom}};return {sidebar:r('.app-sidebar'),frame:r('.world-frame'),board:r('.world-game .board'),rail:r('.world-game-rail')}});assert.ok(layout.frame.left>=layout.sidebar.right-1&&layout.board.left>=layout.sidebar.right&&layout.board.right<=layout.rail.left+1,`${name} navigation and board fit ${JSON.stringify(layout)}`);}
+   assert.equal(worldStarts,0,`${name} no game starts before button`);
+   await press(page.locator('.world-game-start'));
+   await page.waitForFunction(()=>document.querySelector('.world-game-status')?.textContent==='Ваш ход.');
+   assert.equal(worldStarts,1);
+   if(!touch&&viewport.width===1440){
+    const square=async name=>{const r=await page.locator(`.world-game [data-square="${name}"]`).boundingBox();return {x:r.x+r.width/2,y:r.y+r.height/2}};
+    let a=await square('e2'),b=await square('e4');await page.mouse.move(a.x,a.y);await page.mouse.down({button:'right'});await page.mouse.move(b.x,b.y);await page.mouse.up({button:'right'});assert.equal(await page.locator('.world-game .annotation-item').count(),1,`${name} board arrows`);
+    await page.mouse.move(a.x,a.y);await page.mouse.down();await page.mouse.move(b.x,b.y,{steps:6});await page.mouse.up();
+    assert.equal(await page.locator('.world-game [data-square="e4"] .piece').count(),1,`${name} optimistic drag move`);
+    await press(page.locator('.world-game [data-square="g1"]'));await press(page.locator('.world-game [data-square="f3"]'));assert.ok(await page.locator('.world-game [data-square="f3"]').evaluate(el=>el.classList.contains('premove')),`${name} premove queued`);
+    await page.waitForFunction(()=>document.querySelector('.world-game-moves')?.textContent.includes('c6'));assert.equal(await page.locator('.world-game [data-square="f3"] .piece').count(),1);
+    await page.emulateMedia({reducedMotion:'no-preference'});await press(page.locator('.world-game [data-history="prev"]'));
+    assert.ok(await page.locator('.world-game .history-marker').evaluate(el=>getComputedStyle(el).display!=='none'&&el.getAnimations().length>0),`${name} history highlight animates`);
+    await page.emulateMedia({reducedMotion:'reduce'});await press(page.locator('.world-game [data-history="first"]'));assert.equal(await page.locator('.world-game [data-square="e2"] .piece').count(),1);await press(page.locator('.world-game [data-history="last"]'));
+    await page.emulateMedia({reducedMotion:'no-preference'});await press(page.locator('.world-game-back'));await page.waitForFunction(()=>{const map=document.querySelector('.world-map');return !document.querySelector('.world-game').hidden&&+getComputedStyle(map).opacity>.001;});
+    const reverse=await page.evaluate(()=>({visible:!document.querySelector('.world-game').hidden,opacity:+getComputedStyle(document.querySelector('.world-map')).opacity,boardOpacity:+getComputedStyle(document.querySelector('.world-game-board-wrap')).opacity,transform:document.querySelector('.world-game-board-wrap').style.transform}));assert.ok(reverse.visible&&reverse.opacity>0&&reverse.opacity<1&&reverse.boardOpacity<1&&reverse.boardOpacity>0&&Math.abs(reverse.opacity+reverse.boardOpacity-1)<.01&&reverse.transform.includes('scale'),`${name} return animates board and map ${JSON.stringify(reverse)}`);
+    await page.locator('.world-game').waitFor({state:'hidden'});await page.emulateMedia({reducedMotion:'reduce'});
+   }else{
+    await press(page.locator('.world-game [data-square="e2"]'));await press(page.locator('.world-game [data-square="e4"]'));
+    await page.waitForFunction(()=>document.querySelector('.world-game-moves')?.textContent.includes('e5'));await press(page.locator('.world-game-back'));
+   }
+   await page.locator('.world-back').evaluate(el=>el.click());
+   await page.waitForFunction(original=>document.querySelector('.world-map').getAttribute('viewBox')===original,fullBox);
+   assert.equal(await map.getAttribute('viewBox'),fullBox);
+   await page.unroute('**/functions/v1/world-game');
+   await press(page.locator('button[data-world-mode=clans]'));
+   assert.equal(await page.locator('button[data-world-mode=clans]').getAttribute('aria-pressed'),'true');
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${name} world horizontal overflow`);
    for(const route of ['rating','profile','settings','help']){
     await page.goto(`${base}/${route}`);await page.locator(`#page-${route}`).waitFor({state:'visible'});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${name} ${viewport.width} ${route}: horizontal overflow`);

@@ -4,7 +4,7 @@ const files = 'abcdefgh';
 const names = { k:'король', q:'ферзь', r:'ладья', b:'слон', n:'конь', p:'пешка' };
 import {setBoardPiece} from './board-pieces.js';
 
-export function createMemberBoard({ document, board, reducedMotion }) {
+export function createMemberBoard({ document, board, reducedMotion, moveDuration=190, moveEasing='cubic-bezier(.2,.7,.25,1)' }) {
   const cells = new Map(), animations = new WeakMap();
   const fragment = document.createDocumentFragment();
   for (let rank = 8; rank >= 1; rank--) for (let column = 0; column < 8; column++) {
@@ -37,7 +37,7 @@ export function createMemberBoard({ document, board, reducedMotion }) {
     const animation = image.animate([
       { translate:`${dx}px ${dy}px` },
       { translate:'0px 0px' },
-    ], { duration: 190, easing:'cubic-bezier(.2,.7,.25,1)' });
+    ], { duration: moveDuration, easing:moveEasing });
     const cell = image.parentElement;
     cell.classList.add('is-moving');
     animations.set(image, animation);

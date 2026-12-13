@@ -78,7 +78,7 @@ try {
   await page.locator('#lobby-stage [data-control="3+2"]').waitFor();
   if(motion==='no-preference'){
    const backToCard=await page.evaluate(()=>{const ghost=document.querySelector('.lobby-board-ghost'),target=document.querySelector('#lobby-stage [data-control="3+2"]');return {ghost:!!ghost,frames:ghost?.getAnimations()[0]?.effect.getKeyframes(),target:target.getAnimations()[0]?.effect.getKeyframes(),aria:ghost?.getAttribute('aria-hidden')};});
-   assert.ok(backToCard.ghost&&backToCard.aria==='true');assert.match(backToCard.frames.at(-1).transform,/translate/);assert.ok(backToCard.target.length>=3);
+   assert.ok(backToCard.ghost&&backToCard.aria==='true');assert.match(backToCard.frames.at(-1).transform,/translate/);assert.ok(backToCard.target.length>=2);assert.equal(backToCard.target[0].opacity,'0');assert.equal(backToCard.target.at(-1).opacity,'1');
   }else assert.equal(await page.locator('.lobby-board-ghost').count(),0);
   await page.setViewportSize({width:390,height:844});
   // Let the incoming scaled back-button animation settle before measuring its hit area.

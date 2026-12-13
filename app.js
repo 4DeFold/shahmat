@@ -4,6 +4,7 @@ import {installPieceTheme,setPieceSet,selectedPieceSet,validPieceSet,renderLarge
 installPieceTheme();
 import './pages/profile-card.css';
 import './pages/social.css';
+import './pages/world.css';
 import './pages/direct-challenges.css';
 import { createRatingView } from './pages/rating.js';
 import { startOnlinePresence, guestPresenceId } from './pages/online-presence.js';
@@ -201,7 +202,7 @@ let navigating = false;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const accountMenu = $('account-menu');
 const accountToggle = $('account-toggle');
-const pages = new Set(['home', 'game', 'bot', 'rating', 'watch', 'archive', 'puzzles', 'friends', 'clans', 'profile', 'settings', 'help']);
+const pages = new Set(['home', 'game', 'bot', 'rating', 'watch', 'archive', 'puzzles', 'friends', 'clans', 'world', 'profile', 'settings', 'help']);
 const sidebar = $('app-sidebar');
 const mobileMenuToggle = $('mobile-menu-toggle');
 let sidebarOpen = false;
@@ -271,6 +272,7 @@ const pageLoaders = {
   game: () => import('./pages/game-view.html?raw'),
   bot: () => import('./pages/bot-view.html?raw'),
   rating: () => import('./pages/rating.html?raw'),
+  world: () => import('./pages/world.html?raw'),
   watch: () => import('./pages/watch-view.html?raw'),
   archive: () => import('./pages/archive-view.html?raw'),
   puzzles: () => import('./pages/puzzles-view.html?raw'),
@@ -283,7 +285,7 @@ let pageRequest = 0;
 const isSocialPage = name => name === 'friends' || name === 'clans';
 const viewId = name => name === 'home' ? 'dashboard-home' : isSocialPage(name) ? 'page-social' : `page-${name}`;
 const viewLoads = new Map();
-let frameReady = null, botFrameReady = null, watchFrameReady = null, archiveFrameReady = null, puzzlesFrameReady = null, ratingView = null, socialView = null, profileView = null, profileReturnPage = 'rating';
+let frameReady = null, botFrameReady = null, watchFrameReady = null, archiveFrameReady = null, puzzlesFrameReady = null, ratingView = null, socialView = null, worldView = null, profileView = null, profileReturnPage = 'rating';
 let challenges = null, emailPreferences = null;
 let onlineStop = null, heartbeatStop = null, onlineUser = null, onlineCount = null, onlineNames = null, onlineEpoch = 0, onlineUsername = null;
 async function openDirectGame(gameId) {
@@ -315,11 +317,12 @@ async function loadView(name) {
   const key = isSocialPage(name) ? 'social' : name;
   if (viewLoads.has(key)) return viewLoads.get(key);
   const pending = (async () => {
-    const [{ default: html }, socialModule] = await Promise.all([pageLoaders[key](), key === 'social' ? import('./pages/social.js') : Promise.resolve(null)]);
+    const [{ default: html }, socialModule, worldModule] = await Promise.all([pageLoaders[key](), key === 'social' ? import('./pages/social.js') : Promise.resolve(null), name === 'world' ? import('./pages/world.js') : Promise.resolve(null)]);
     if (!dashboardPreloadEnabled || $('dashboard-screen').hidden || $(viewId(name))) return;
     $('page-content').insertAdjacentHTML('beforeend', html);
     if (name === 'home') { const home=$('dashboard-home'); void import('./pages/home-particles.js').then(({createHomeParticles}) => { if(home&&!home.dataset.particlesReady) { home.dataset.particlesReady='true'; createHomeParticles(home); } }).catch(()=>{}); void import('./pages/home-active-games.js').then(({createHomeActiveGames})=>{if(home&&!home.dataset.gamesReady){home.dataset.gamesReady='true';home._stopActiveGames=createHomeActiveGames(home,supabase,{openOnline:openDirectGame,openBot:()=>void showPage('bot',{updateHistory:true,focus:true})});}}).catch(()=>{}); }
     if (name === 'rating') { ratingView = createRatingView($('page-rating'), supabase, { showSelf:true, onOpenProfile:openOtherProfile, onOpenClan:openClanFromRating }); ratingView.setUnit(rankUnit); ratingView.setOnlineNames(onlineNames); }
+    if (name === 'world') worldView=worldModule.createWorldView($('page-world'),supabase,{onOpenProfile:openOtherProfile,ownName:()=>profile?.username});
     if (key === 'social') {socialView=socialModule.createSocialView($('page-social'),supabase,{onOpenProfile:openOtherProfile,onChallenge:name=>challenges?.send(name),onOpenGame:async game=>{await showPage('watch',{updateHistory:true,focus:true});$('watch-frame')?.contentWindow?.postMessage({type:'shahmat-open-live-game',game},window.location.origin);},ownName:()=>profile?.username});socialView.setUnit(rankUnit);}
     if (name === 'settings') { applyPalette(selectedPalette); applyRankUnit(rankUnit); window.dispatchEvent(new Event('shahmat-piece-set')); emailPreferences=createEmailPreferences($('page-settings'),supabase,()=>onlineUser); }
     if (name === 'profile') {
@@ -399,7 +402,7 @@ async function showPage(name, { updateHistory = false, focus = false } = {}) {
     if (link.dataset.page === name) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
   });
   closeAccountMenu();
-  document.title = ({ home: 'Главная', game: 'Играть', bot: 'Бот', rating: 'Рейтинг', watch: 'Наблюдать', archive: 'Архив', puzzles: 'Пазлы', friends: 'Друзья', clans: 'Кланы', profile: 'Профиль', settings: 'Настройки', help: 'Помощь' })[name] + ' — shahmat.xyz';
+  document.title = ({ home: 'Главная', game: 'Играть', bot: 'Бот', rating: 'Рейтинг', watch: 'Наблюдать', archive: 'Архив', puzzles: 'Пазлы', friends: 'Друзья', clans: 'Кланы', world: 'Мир', profile: 'Профиль', settings: 'Настройки', help: 'Помощь' })[name] + ' — shahmat.xyz';
   try {
     await loadView(name);
     if (name === 'game' && frameReady) await frameReady;
@@ -439,6 +442,7 @@ async function showPage(name, { updateHistory = false, focus = false } = {}) {
     if (name === 'settings') void emailPreferences?.load();
     if (name === 'rating') ratingView?.show(); else ratingView?.hide();
     if (isSocialPage(name)) socialView?.show(name); else socialView?.hide();
+    if (name === 'world') worldView?.show(); else worldView?.hide();
     if (name !== 'settings') { clearTimeout(rankInfoTimer); rankInfoPinned = false; showRankInfo(false); }
     document.querySelectorAll('#dashboard-screen [data-page]').forEach(link => {
       if (link.dataset.page === name) link.setAttribute('aria-current', 'page');
@@ -450,7 +454,7 @@ async function showPage(name, { updateHistory = false, focus = false } = {}) {
       const heading = $(isSocialPage(name) ? 'page-social-title' : 'page-' + name + '-title');
       if (heading) { heading.setAttribute('tabindex', '-1'); heading.focus({ preventScroll: true }); }
     }
-    document.title = ({ home: 'Главная', game: 'Играть', bot: 'Бот', rating: 'Рейтинг', watch: 'Наблюдать', archive: 'Архив', puzzles: 'Пазлы', friends: 'Друзья', clans: 'Кланы', profile: 'Профиль', settings: 'Настройки', help: 'Помощь' })[name] + ' — shahmat.xyz';
+    document.title = ({ home: 'Главная', game: 'Играть', bot: 'Бот', rating: 'Рейтинг', watch: 'Наблюдать', archive: 'Архив', puzzles: 'Пазлы', friends: 'Друзья', clans: 'Кланы', world: 'Мир', profile: 'Профиль', settings: 'Настройки', help: 'Помощь' })[name] + ' — shahmat.xyz';
   } catch {
     if (request !== pageRequest) return;
     document.querySelectorAll('#dashboard-screen [data-view]').forEach(view => { view.hidden = true; });
@@ -944,6 +948,7 @@ document.querySelectorAll('.signout').forEach(button => button.addEventListener(
     $('page-game')?.remove(); frameReady = null; $('page-bot')?.remove(); botFrameReady = null; $('page-watch')?.remove(); watchFrameReady = null; $('page-archive')?.remove(); archiveFrameReady = null; $('page-puzzles')?.remove(); puzzlesFrameReady = null;
     ratingView?.destroy(); $('page-rating')?.remove(); ratingView = null;
     socialView?.destroy(); $('page-social')?.remove(); socialView = null;
+    worldView?.destroy(); $('page-world')?.remove(); worldView = null;
     profileView?.destroy(); $('page-profile')?.remove(); profileView = null;
     profile = null; applyPalette('monochrome'); applyTheme(null); applyRankUnit('yar'); $('auth-form').reset(); setMode('login');
     window.history.replaceState(null, '', '/');

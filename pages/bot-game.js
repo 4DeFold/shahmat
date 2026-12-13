@@ -348,7 +348,7 @@ async function returnToSelection() {
 }
 $('retry-bot').addEventListener('click',()=>{ reveal('retry-wrap',false); void botMove(); });
 async function launch() {
-  if(phase!=='choose'||!userId||!store||!sessionReady||level>=5||$('bot-play').disabled) return;
+  if(phase!=='choose'||!userId||!store||!sessionReady||level>=5||(level>0&&!completedLevels.has(level))||$('bot-play').disabled) return;
   let id; try { id=randomUUID(); } catch { status('Не удалось начать партию: безопасный генератор случайных чисел недоступен.'); return; }
   sound.prime(); const current=++generation;
   game={id,player_color:Math.random()<.5?'w':'b',level:level+1,moves:[],status:'active',started_at:new Date().toISOString(),updated_at:new Date().toISOString()};
