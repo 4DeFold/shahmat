@@ -46,3 +46,26 @@ test('new games persist assigned color, old games stay white, and retries retain
   assert.equal((await db.query(`select has_function_privilege('authenticated','public.world_game_start_color(uuid,integer,text)','execute') allowed`)).rows[0].allowed,false);
  }finally{await db.close()}
 });
+
+test('independent clan and individual worlds, membership checks and atomic clan claims',async()=>{
+ const db=new PGlite();try{
+  await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key);create table public.world_cells(id integer primary key);create table public.profiles(id uuid primary key,username text);create table public.profile_media(user_id uuid,avatar text);create table public.profile_rewards(user_id uuid,avatar_unlocked boolean);
+   create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;create table public.social_clans(id uuid primary key,name text,avatar_piece_set text,avatar_palette text);
+   create table public.social_clan_members(user_id uuid primary key,clan_id uuid references public.social_clans(id));
+   insert into auth.users values('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002'),('00000000-0000-0000-0000-000000000003');
+   insert into world_cells values(1),(2),(3);insert into profiles values('00000000-0000-0000-0000-000000000001','Alice');
+   insert into social_clans values('10000000-0000-0000-0000-000000000001','Alpha','fantasy','forest'),('10000000-0000-0000-0000-000000000002','Beta','cburnett','gray');
+   insert into social_clan_members values('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002');`);
+  for(const path of ['supabase/migrations/20261213124727_world_claims.sql','supabase/migrations/20261213131258_world_game_colors.sql','supabase/migrations/20261213150000_world_clan_territory.sql'])await db.exec(await readFile(path,'utf8'));
+  const a='00000000-0000-0000-0000-000000000001',b='00000000-0000-0000-0000-000000000002',c='00000000-0000-0000-0000-000000000003',alpha='10000000-0000-0000-0000-000000000001';
+  const start=async(user,cell,mode)=>(await db.query('select public.world_game_start_mode($1,$2,$3,$4) g',[user,cell,'w',mode])).rows[0].g;
+  const commit=async(user,g)=>(await db.query("select public.world_game_commit($1,$2,0,$3,'won') g",[user,g.id,['e4']])).rows[0].g;
+  assert.equal((await start(c,1,'clans')).error,'no_clan');const personal=await start(a,1,'individual'),clan=await start(a,1,'clans'),rival=await start(b,1,'clans');assert.notEqual(personal.id,clan.id);
+  assert.equal((await commit(a,personal)).status,'won');assert.equal((await commit(a,clan)).status,'won');assert.equal((await commit(b,rival)).status,'contested');
+  assert.equal((await db.query('select owner_id from world_ownership where cell_id=1')).rows[0].owner_id,a);assert.equal((await db.query('select clan_id from world_clan_ownership where cell_id=1')).rows[0].clan_id,alpha);
+  assert.deepEqual((await db.query('select * from world_clan_territory()')).rows[0],{cell_id:1,owner_id:alpha,clan_name:'Alpha',avatar_piece_set:'fantasy',avatar_palette:'forest'});
+  assert.equal((await start(b,1,'individual')).error,'occupied');assert.equal((await start(b,1,'clans')).error,'occupied');
+  const old=await start(a,2,'clans');await db.query('delete from social_clan_members where user_id=$1',[a]);assert.equal((await commit(a,old)).status,'contested');assert.equal((await db.query('select count(*)::int n from world_clan_ownership where cell_id=2')).rows[0].n,0);
+  assert.deepEqual((await db.query(`select has_table_privilege('authenticated','public.world_clan_ownership','insert') allowed,has_function_privilege('authenticated','public.world_game_start_mode(uuid,integer,text,text)','execute') exec`)).rows[0],{allowed:false,exec:false});
+ }finally{await db.close()}
+});

@@ -8,7 +8,7 @@ const id='12345678-1234-1234-1234-123456789abc',user='user-1';
 function setup(snapshot){
  let handler,commits=[];const db={auth:{getUser:async token=>token==='valid'?{data:{user:{id:user}}}:{data:{user:null},error:{}}},rpc:async(name,args)=>{
   if(name==='world_game_snapshot')return {data:args.p_user===user?snapshot:null};
-  if(name==='world_game_start_color')return {data:snapshot};
+  if(name==='world_game_start_mode')return {data:snapshot};
   if(name==='world_game_commit'){commits.push(args);return {data:{...snapshot,moves:args.p_moves,status:args.p_status,version:snapshot.version+1}};}
   throw Error('unexpected RPC');
  }};

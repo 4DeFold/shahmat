@@ -6,17 +6,17 @@ import {createMoveHistory,historyTransition,historyKeyTarget,historySoundMove} f
 import {renderCaptures,renderThreats,cancelCaptureFlights} from './board-insights.js';
 import {createGameSound} from './game-sound.js';
 import {setBoardPiece} from './board-pieces.js';
-import {isProfileImage} from './profile-theme.js';
+import {isProfileImage,profileAvatarColor} from './profile-theme.js';
 import {setPublicPiece} from './piece-theme.js';
 
 // The server remains authoritative. The player's move is displayed optimistically
 // while the same versioned request determines the bot's reply and any claim.
 export function createWorldGame(root,client,{onClose=()=>{},onLeave=finish=>finish(),onChange=()=>{},onEnter=()=>{},ownName=()=>null}={}) {
  const doc=root.ownerDocument,win=doc.defaultView,overlay=root.querySelector('.world-game'),frame=root.querySelector('.world-frame'),board=overlay.querySelector('.board'),status=overlay.querySelector('.world-game-status'),history=overlay.querySelector('.world-game-moves'),promotion=overlay.querySelector('.world-promotion'),start=overlay.querySelector('.world-game-start'),retry=overlay.querySelector('.world-game-retry'),playerAvatar=overlay.querySelector('.world-player-avatar'),botAvatar=overlay.querySelector('.world-bot-avatar'),playerName=overlay.querySelector('.world-player-name'),playerCaptures=overlay.querySelector('.world-player-captured'),botCaptures=overlay.querySelector('.world-bot-captured');
- const view=createMemberBoard({document:doc,board,reducedMotion:()=>win.matchMedia?.('(prefers-reduced-motion: reduce)').matches});
+ const view=createMemberBoard({document:doc,board,moveDuration:240,moveEasing:'cubic-bezier(.22,1,.36,1)',reducedMotion:()=>win.matchMedia?.('(prefers-reduced-motion: reduce)').matches});
  const sound=createGameSound(win),annotations=createBoardAnnotations({document:doc,board,enabled:()=>active&&!closing});
  const historyButtons=Object.fromEntries([...overlay.querySelectorAll('[data-history]')].map(b=>[b.dataset.history,b]));
- let chess=new Chess(),game=null,selected=null,loading=false,sequence=0,active=false,closing=false,pendingPromotion=null,cellId=null,last=null,premoves=[],historyIndex=null,drag=null,suppressClick=false,failedMove=null,threatKeys=new Set();
+ let chess=new Chess(),game=null,selected=null,loading=false,sequence=0,active=false,closing=false,pendingPromotion=null,cellId=null,last=null,premoves=[],historyIndex=null,drag=null,suppressClick=false,failedMove=null,threatKeys=new Set(),worldMode='individual';
  const message=text=>{if(status.textContent!==text)status.textContent=text;};
  const player=()=>game?.player_color||'w';
  const projected=()=>premoves.length?projectPremoves(chess,premoves,player()):chess;
@@ -36,10 +36,10 @@ export function createWorldGame(root,client,{onClose=()=>{},onLeave=finish=>fini
   const color=player();board.classList.toggle('black',color==='b');botAvatar.src=`/pieces/cburnett/${color==='w'?'b':'w'}P.svg`;start.hidden=true;render();finishStatus();
  }
  function finishStatus(){
-  if(game.status==='won'){premoves=[];message('Победа! Клетка принадлежит вам.');onChange();}
+  if(game.status==='won'){premoves=[];message(worldMode==='clans'?'Победа! Клетка принадлежит клану.':'Победа! Клетка принадлежит вам.');onChange();}
   else if(game.status==='lost'){premoves=[];message('Победил бот.');}
   else if(game.status==='draw'){premoves=[];message('Ничья. Клетка остаётся свободной.');}
-  else if(game.status==='contested'){premoves=[];message('Эту клетку уже занял другой игрок.');onChange();}
+  else if(game.status==='contested'){premoves=[];message(worldMode==='clans'?'Клетка недоступна или состав клана изменился.':'Эту клетку уже занял другой игрок.');onChange();}
   else message(chess.turn()===player()?'Ваш ход.':'Ход бота…');
  }
  async function request(body){
@@ -48,17 +48,24 @@ export function createWorldGame(root,client,{onClose=()=>{},onLeave=finish=>fini
   if(!data?.game)throw Error(data?.error||'Не удалось загрузить партию.');return data.game;
  }
  function loadAvatar(current){
-  const name=ownName();playerName.textContent=name||'Вы';setPublicPiece(playerAvatar,'cburnett');playerAvatar.classList.remove('is-custom');
+  const name=ownName(),avatarFrame=playerAvatar.parentElement;avatarFrame.style.removeProperty('background-color');playerAvatar.classList.remove('is-custom');
+  if(worldMode==='clans'){
+   playerName.textContent='Клан';setPublicPiece(playerAvatar,'cburnett','w','q');avatarFrame.style.backgroundColor=profileAvatarColor('monochrome');
+   if(client.rpc)Promise.resolve(client.rpc('world_my_clan')).then(({data})=>{if(!active||current!==sequence||!data)return;playerName.textContent=data.name;setPublicPiece(playerAvatar,data.avatar_piece_set,'w','q');avatarFrame.style.backgroundColor=profileAvatarColor(data.avatar_palette);}).catch(()=>{});
+   return;
+  }
+  playerName.textContent=name||'Вы';setPublicPiece(playerAvatar,'cburnett');
   if(!name||!client.rpc)return;
   Promise.resolve(client.rpc('profile_avatars',{p_names:[name]})).then(({data})=>{if(!active||current!==sequence)return;const avatar=data?.[0]?.avatar;if(isProfileImage(avatar)){playerAvatar.src=avatar;playerAvatar.classList.add('is-custom');}}).catch(()=>{});
  }
- function open(tile,{occupied=false}={}){
+ function open(tile,{occupied=false,mode='individual'}={}){
+  worldMode=mode;
   const from=frame.getBoundingClientRect(),current=++sequence;active=true;closing=false;game=null;cellId=Number(tile.dataset.cellId);chess=new Chess();last=null;selected=null;premoves=[];historyIndex=null;pendingPromotion=null;promotion.hidden=true;loading=false;failedMove=null;retry.hidden=true;board.classList.remove('black');botAvatar.src='/pieces/cburnett/bP.svg';annotations.clear();render();message(occupied?'Клетка занята.':'');start.hidden=occupied;start.disabled=false;
   overlay.hidden=false;root.classList.add('world-in-game');loadAvatar(current);onEnter(tile,board,from);
  }
  async function begin(){
   if(!active||closing||loading||game)return;const current=sequence;loading=true;start.disabled=true;message('Загрузка…');
-  try{const snapshot=await request({action:'start',cell:cellId,clientVersion:2});if(active&&current===sequence)apply(snapshot);}
+  try{const snapshot=await request({action:'start',cell:cellId,clientVersion:2,mode:worldMode});if(active&&current===sequence)apply(snapshot);}
   catch(error){if(active&&current===sequence){message(error.message||'Не удалось начать партию.');start.disabled=false;}}
   finally{if(active&&current===sequence)loading=false;}
  }
@@ -96,7 +103,7 @@ export function createWorldGame(root,client,{onClose=()=>{},onLeave=finish=>fini
   const moves=(isPremove?premoveTargets(projected(),from,player()):chess.moves({square:from,verbose:true})).filter(m=>m.to===to);
   if(!moves.length)return false;
   if(isPremove&&premoves.length>=20){message('Можно добавить не более 20 предварительных ходов.');return true;}
-  if(moves.some(m=>m.promotion)){pendingPromotion={from,to,premove:isPremove};promotion.hidden=false;message('Выберите фигуру для превращения.');promotion.querySelector('button').focus();}
+  if(moves.some(m=>m.promotion)){pendingPromotion={from,to,premove:isPremove};promotion.hidden=false;for(const button of promotion.querySelectorAll('[data-promote]')){let img=button.querySelector('img');if(!img){img=doc.createElement('img');img.alt='';button.append(img);}setBoardPiece(img,player(),button.dataset.promote);}message('Выберите фигуру для превращения.');promotion.querySelector('button').focus();}
   else if(isPremove){premoves.push({from,to});selected=null;render();message('Предварительный ход готов.');}
   else move({from,to});return true;
  }

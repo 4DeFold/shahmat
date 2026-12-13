@@ -48,7 +48,9 @@ Deno.serve(async request=>{
  try {
   if(body.action==='start') {
    if(!Number.isSafeInteger(body.cell)||body.cell<0)return reply({error:'Неверная клетка.'},400);
-   let game=await rpc('world_game_start_color',{p_user:auth.user.id,p_cell:body.cell,p_color:body.clientVersion===2&&Math.random()<.5?'b':'w'});
+   const mode=body.mode??'individual';if(!['individual','clans'].includes(mode))return reply({error:'Неверный режим.'},400);
+   let game=await rpc('world_game_start_mode',{p_user:auth.user.id,p_cell:body.cell,p_color:body.clientVersion>=2&&Math.random()<.5?'b':'w',p_mode:mode});
+   if(game?.error==='no_clan')return reply({error:'Для игры за клан нужно состоять в клане.'},403);
    if(game?.error==='occupied')return reply({error:'Эта клетка уже занята.',occupied:true},409);
    if(game?.error)return reply({error:'Клетка не найдена.'},404);
    // Initialize the opening atomically; retries and concurrent starts receive

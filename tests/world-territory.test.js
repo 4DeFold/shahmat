@@ -12,3 +12,9 @@ test('portraits group adjacent cells of the same owner across countries',()=>{
  const across=[...map.querySelectorAll('image')].filter(el=>el.getAttribute('href')==='data:image/png;base64,YQ==');assert.equal(across.length,2);assert.equal(across[0].getAttribute('width'),across[1].getAttribute('width'));
  renderTerritory(map,[],data);assert.equal(map.querySelectorAll('.world-ownership').length,0);dom.window.close();
 });
+
+test('clan territory paints the clan palette and queen rather than a player portrait',()=>{
+ const dom=new JSDOM('<svg><g class="world-country" data-country="a"></g></svg>');const map=dom.window.document.querySelector('svg');
+ renderTerritory(map,[{cell_id:0,owner_id:'clan',clan_name:'Clan',avatar_piece_set:'fantasy',avatar_palette:'forest'}],data);
+ assert.equal(map.querySelector('.world-ownership image').getAttribute('href'),'/pieces/fantasy/wQ.svg');assert.equal(map.querySelector('.world-ownership > rect').getAttribute('fill'),'#769656');dom.window.close();
+});

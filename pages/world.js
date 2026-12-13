@@ -26,6 +26,7 @@ export function createWorldView(root,client=null,{onOpenProfile=()=>{},ownName=(
   // A transparent full-size hit target bridges the visible gutters without
   // painting over them; adjacent countries still meet at the grid boundary.
   const hit=svg('rect',{'class':'world-hit',x,y,width:data.size,height:data.size,'data-no-press':'',tabindex:'-1','aria-label':`${entry.name}, ${row+1}, ${column+1}`});
+  hit.dataset.worldLabel=hit.getAttribute('aria-label');
   cell.style.setProperty('--wave',`${Math.round((column+row)*4)}ms`);tile.append(cell,hit);entry.group.append(tile);entry.tiles.push({tile,hit});
   entry.minX=Math.min(entry.minX,x);entry.maxX=Math.max(entry.maxX,x+data.size);entry.minY=Math.min(entry.minY,y);entry.maxY=Math.max(entry.maxY,y+data.size);
  }
@@ -33,9 +34,9 @@ export function createWorldView(root,client=null,{onOpenProfile=()=>{},ownName=(
  let territorySequence=0;
  async function refreshTerritory(){
   if(!client)return;const seq=++territorySequence;
-  try{const {data:rows,error}=await client.rpc('world_territory').range(0,1999);if(!destroyed&&seq===territorySequence&&!error){
+  try{const {data:rows,error}=await client.rpc(mode==='clans'?'world_clan_territory':'world_territory').range(0,1999);if(!destroyed&&seq===territorySequence&&!error){
    owners=new Map((rows||[]).map(row=>[Number(row.cell_id),row]));
-   for(const hit of map.querySelectorAll('.world-hit')){const owner=owners.get(Number(hit.closest('.world-tile').dataset.cellId));if(owner?.username)hit.dataset.profileName=owner.username;else delete hit.dataset.profileName;}
+   for(const hit of map.querySelectorAll('.world-hit')){const owner=owners.get(Number(hit.closest('.world-tile').dataset.cellId));if(owner?.username&&mode==='individual')hit.dataset.profileName=owner.username;else delete hit.dataset.profileName;if(owner?.clan_name)hit.setAttribute('aria-label',`${countries.get(hit.closest('.world-country').dataset.country)?.name}, ${owner.clan_name}`);else hit.setAttribute('aria-label',hit.dataset.worldLabel);}
    renderTerritory(map,rows,data);
   }}catch{/* Keep the map usable when offline. */}
  }
@@ -103,7 +104,7 @@ export function createWorldView(root,client=null,{onOpenProfile=()=>{},ownName=(
   if(!selectedCountry||tile.closest('.world-country')?.dataset.country!==selectedCountry)return;
   if(selectedTile){selectedTile.classList.remove('is-chosen');selectedTile.querySelector('.world-hit').setAttribute('aria-pressed','false');}
   selectedTile=tile;tile.classList.add('is-chosen');tile.querySelector('.world-hit').setAttribute('aria-pressed','true');
-  if(gameView&&mode==='individual')gameView.open(tile,{occupied:owners.has(Number(tile.dataset.cellId))});
+  if(gameView)gameView.open(tile,{occupied:owners.has(Number(tile.dataset.cellId)),mode});
  }
  function resetCountry({focus=false,animate=true}={}){
   if(!selectedCountry)return;
@@ -148,7 +149,7 @@ export function createWorldView(root,client=null,{onOpenProfile=()=>{},ownName=(
  function onClick(event){
   if(suppressPointerClick&&event.detail!==0){event.preventDefault();return;}
   const button=event.target.closest('button[data-world-mode]');
-  if(button){if(button.dataset.worldMode===mode)return;gameView?.close();mode=button.dataset.worldMode;root.dataset.worldMode=mode;for(const item of modes)item.setAttribute('aria-pressed',String(item===button));scheduleIndicator();return;}
+  if(button){if(button.dataset.worldMode===mode)return;gameView?.close(true);profileCard?.hide();mode=button.dataset.worldMode;owners=new Map();renderTerritory(map,[],data);for(const hit of map.querySelectorAll('.world-hit')){delete hit.dataset.profileName;hit.setAttribute('aria-label',hit.dataset.worldLabel);}root.dataset.worldMode=mode;void refreshTerritory();for(const item of modes)item.setAttribute('aria-pressed',String(item===button));scheduleIndicator();return;}
   if(event.target.closest('.world-back, .world-game-back')){if(!gameView?.close())resetCountry({focus:true});return;}
   const hit=event.target.closest('.world-hit');if(!hit||!map.contains(hit))return;
   selectHit(hit);

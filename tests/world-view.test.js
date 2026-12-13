@@ -80,3 +80,11 @@ test('selecting another country switches the zoom and supports keyboard navigati
  hit.dispatchEvent(new win.MouseEvent('click',{bubbles:true}));const box=map.getAttribute('viewBox');assert.equal(other.getAttribute('role'),'button');assert.equal(other.getAttribute('tabindex'),'0');otherHit.dispatchEvent(new win.MouseEvent('click',{bubbles:true}));assert.equal(root.dataset.worldCountry,'643');assert.notEqual(map.getAttribute('viewBox'),box);assert.ok(other.classList.contains('is-selected'));assert.equal(root.querySelectorAll('.world-tile.is-chosen').length,0);
  kaz.dispatchEvent(new win.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));assert.equal(root.dataset.worldCountry,'398');assert.equal(kaz.querySelector('.world-hit').getAttribute('tabindex'),'0');view.destroy();win.close();
 });
+
+test('switching modes loads independent territory and allows clan games',async()=>{
+ const dom=new JSDOM(html,{pretendToBeVisual:true}),win=dom.window;win.matchMedia=()=>({matches:true});win.Audio=undefined;
+ const cell=geography.cells.find(c=>c[2]==='398'),id=cell[1]*geography.columns+cell[0];let starts=[],resolveClan;
+ const client={rpc:name=>({range:()=>name==='world_territory'?Promise.resolve({data:[{cell_id:id,owner_id:'player',username:'Alice'}]}):new Promise(resolve=>{resolveClan=resolve})}),functions:{invoke:async(_,{body})=>{starts.push(body);return {data:{game:{id:'g',moves:[],version:0,status:'active'}}}}}};
+ const root=win.document.querySelector('#page-world'),view=createWorldView(root,client);view.show();await new Promise(r=>setTimeout(r,0));const hit=root.querySelector(`[data-cell-id="${id}"] .world-hit`);assert.equal(hit.dataset.profileName,'Alice');
+ root.querySelector('[data-world-mode=clans]').click();assert.equal(hit.dataset.profileName,undefined);resolveClan({data:[]});await new Promise(r=>setTimeout(r,0));hit.dispatchEvent(new win.MouseEvent('click',{bubbles:true}));hit.dispatchEvent(new win.MouseEvent('click',{bubbles:true}));assert.equal(root.querySelector('.world-game').hidden,false);root.querySelector('.world-game-start').click();await new Promise(r=>setTimeout(r,0));assert.equal(starts[0].mode,'clans');view.destroy();win.close();
+});

@@ -151,7 +151,9 @@ for(const name of requested){
     assert.equal(await page.locator('.world-game [data-square="e4"] .piece').count(),1,`${name} optimistic drag move`);
     await press(page.locator('.world-game [data-square="g1"]'));await press(page.locator('.world-game [data-square="f3"]'));assert.ok(await page.locator('.world-game [data-square="f3"]').evaluate(el=>el.classList.contains('premove')),`${name} premove queued`);
     await page.waitForFunction(()=>document.querySelector('.world-game-moves')?.textContent.includes('c6'));assert.equal(await page.locator('.world-game [data-square="f3"] .piece').count(),1);
-    await press(page.locator('.world-game [data-history="first"]'));assert.equal(await page.locator('.world-game [data-square="e2"] .piece').count(),1);await press(page.locator('.world-game [data-history="last"]'));
+    await page.emulateMedia({reducedMotion:'no-preference'});await press(page.locator('.world-game [data-history="prev"]'));
+    assert.ok(await page.locator('.world-game .history-marker').evaluate(el=>getComputedStyle(el).display!=='none'&&el.getAnimations().length>0),`${name} history highlight animates`);
+    await page.emulateMedia({reducedMotion:'reduce'});await press(page.locator('.world-game [data-history="first"]'));assert.equal(await page.locator('.world-game [data-square="e2"] .piece').count(),1);await press(page.locator('.world-game [data-history="last"]'));
     await page.emulateMedia({reducedMotion:'no-preference'});await press(page.locator('.world-game-back'));await page.waitForTimeout(120);
     const reverse=await page.evaluate(()=>({visible:!document.querySelector('.world-game').hidden,opacity:+getComputedStyle(document.querySelector('.world-map')).opacity,transform:document.querySelector('.world-game-board-wrap').style.transform}));assert.ok(reverse.visible&&reverse.opacity>0&&reverse.opacity<1&&reverse.transform.includes('scale'),`${name} return animates board and map ${JSON.stringify(reverse)}`);
     await page.locator('.world-game').waitFor({state:'hidden'});await page.emulateMedia({reducedMotion:'reduce'});

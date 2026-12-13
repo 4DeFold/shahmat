@@ -1,4 +1,5 @@
-import {isProfileImage} from './profile-theme.js';
+import {isProfileImage,profileAvatarColor} from './profile-theme.js';
+import {pieceSrcFor} from './piece-theme.js';
 const ns='http://www.w3.org/2000/svg';
 // Adjacent holdings form one clipped portrait; disjoint holdings get their
 // own portrait instead of stretching a single image across unowned territory.
@@ -16,7 +17,7 @@ export function territoryComponents(rows,cells,columns){
     if(other&&other.owner_id===start.owner_id){owned.delete(next);queue.push(next);}
    }
   }
-  result.push({owner:start.owner_id,country:start.country,avatar:start.avatar,username:start.username,cells:group});
+  result.push({owner:start.owner_id,country:start.country,avatar:start.avatar,username:start.username,clan_name:start.clan_name,avatar_palette:start.avatar_palette,avatar_piece_set:start.avatar_piece_set,cells:group});
  }
  return result;
 }
@@ -33,8 +34,12 @@ export function renderTerritory(map,rows,data){
   for(const [code,cells] of fragments){const country=countries.get(code);if(!country)continue;
    const holder=make('g',{class:'world-ownership','pointer-events':'none'}),clipId=`world-owned-${i++}`,clip=make('clipPath',{id:clipId,clipPathUnits:'userSpaceOnUse'});
    for(const {x,y} of cells)clip.append(make('rect',{x:x+gap/2,y:y+gap/2,width:data.size-gap,height:data.size-gap,rx:(data.size-gap)*.06}));
-   const image=make('image',{x:minX,y:minY,width:maxX-minX,height:maxY-minY,preserveAspectRatio:'xMidYMid slice','clip-path':`url(#${clipId})`,href:isProfileImage(component.avatar)?component.avatar:'/pieces/cburnett/wN.svg'});
-   holder.append(clip,image);country.append(holder);
+   holder.append(clip);
+   if(component.clan_name){
+    const bg=make('rect',{x:minX,y:minY,width:maxX-minX,height:maxY-minY,fill:profileAvatarColor(component.avatar_palette),'clip-path':`url(#${clipId})`});
+    const image=make('image',{x:minX,y:minY,width:maxX-minX,height:maxY-minY,preserveAspectRatio:'xMidYMid meet','clip-path':`url(#${clipId})`,href:pieceSrcFor(component.avatar_piece_set,'w','q')});holder.append(bg,image);
+   }else{const image=make('image',{x:minX,y:minY,width:maxX-minX,height:maxY-minY,preserveAspectRatio:'xMidYMid slice','clip-path':`url(#${clipId})`,href:isProfileImage(component.avatar)?component.avatar:'/pieces/cburnett/wN.svg'});holder.append(image);}
+   country.append(holder);
   }
  }
 }
