@@ -7,7 +7,7 @@ try {
  for(const side of ['w','b']) {
   const page=await browser.newPage({reducedMotion:'reduce'}),errors=[],writes=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(({session,side})=>{localStorage.setItem('sb-eswyxbyddkajysogtglp-auth-token',JSON.stringify(session));Math.random=()=>side==='w'?.1:.9;
-   window.Worker=class{constructor(){this.whiteMoves=0}postMessage(m){if(m==='uci')setTimeout(()=>this.onmessage?.({data:'uciok'}),0);if(m==='isready')setTimeout(()=>this.onmessage?.({data:'readyok'}),0);if(m.startsWith('position fen '))this.fen=m;if(m.startsWith('go '))setTimeout(()=>this.onmessage?.({data:'bestmove '+(this.fen.includes(' b ')?'e7e5':(this.whiteMoves++?'g1f3':'e2e4'))}),0)}terminate(){}};
+   window.Worker=class{constructor(){this.whiteMoves=0}postMessage(m){if(m&&typeof m==='object'){const side=String(m.fen).split(' ')[1];setTimeout(()=>this.onmessage?.({data:{line:[side==='b'?'e7e5':'e2e4'],cp:0}}),0);return;}if(m==='uci')setTimeout(()=>this.onmessage?.({data:'uciok'}),0);if(m==='isready')setTimeout(()=>this.onmessage?.({data:'readyok'}),0);if(typeof m==='string'&&m.startsWith('position fen '))this.fen=m;if(typeof m==='string'&&m.startsWith('go '))setTimeout(()=>this.onmessage?.({data:'bestmove '+(this.fen.includes(' b ')?'e7e5':(this.whiteMoves++?'g1f3':'e2e4'))}),0)}terminate(){}};
   },{session,side});
   await page.route('https://eswyxbyddkajysogtglp.supabase.co/**',async route=>{const p=new URL(route.request().url()).pathname;
    if(p==='/auth/v1/user')return route.fulfill({json:user});if(p==='/rest/v1/profiles')return route.fulfill({json:{username:'Alice'}});

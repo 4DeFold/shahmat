@@ -10,7 +10,7 @@ let empty=false;
 try {for(const viewport of [{width:1440,height:900},{width:390,height:844}]) {
  user.user_metadata={};
  const page=await browser.newPage({viewport,reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.addInitScript(s=>{localStorage.setItem('sb-eswyxbyddkajysogtglp-auth-token',JSON.stringify(s));window.Worker=class{postMessage(m){if(m==='uci')setTimeout(()=>this.onmessage?.({data:'uciok'}),0);if(m==='isready')setTimeout(()=>this.onmessage?.({data:'readyok'}),0);}terminate(){}}},session);
+ await page.addInitScript(s=>{localStorage.setItem('sb-eswyxbyddkajysogtglp-auth-token',JSON.stringify(s));window.Worker=class{postMessage(m){if(m&&typeof m==='object'){setTimeout(()=>this.onmessage?.({data:{line:['e2e4'],cp:0}}),0);return;}if(m==='uci')setTimeout(()=>this.onmessage?.({data:'uciok'}),0);if(m==='isready')setTimeout(()=>this.onmessage?.({data:'readyok'}),0);}terminate(){}}},session);
  await page.route('https://eswyxbyddkajysogtglp.supabase.co/**',route=>{const p=new URL(route.request().url()).pathname;
   if(p==='/auth/v1/user'){if(route.request().method()==='PUT')Object.assign(user.user_metadata,route.request().postDataJSON().data);return route.fulfill({json:user});}if(p==='/rest/v1/profiles')return route.fulfill({json:{username:'Alice'}});
   if(p.endsWith('/my_archive_games'))return route.fulfill({json:[{id:'a',mode:'blitz',my_color:'w',white_name:'Alice',black_name:'Bob',moves,result:'white_win'}]});

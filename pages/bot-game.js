@@ -11,7 +11,7 @@ import { createMemberBoard } from './member-board.js';
 import { createMoveHistory, historyTransition, historyKeyTarget, historySoundMove } from './move-history.js';
 import { createGameSound } from './game-sound.js';
 import { BOT_LEVELS } from './stockfish-engine.js';
-import { createStockfish } from './stockfish-engine.js';
+import { createLocalEngine } from './local-engine.js';
 import { createBotStorage } from './bot-storage.js';
 import { BOT_DEMO_SCENARIOS as scenarios } from './bot-demo-scenarios.js';
 import { cachedUserId, startSessionMonitor } from './member-session.js';
@@ -168,7 +168,8 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) stopOrbit
 function showLevel() {
   const bot=BOT_LEVELS[level];
   const locked=level===5 || (level>0&&!completedLevels.has(level));
-  $('bot-name').textContent=bot.name; $('bot-elo').textContent=bot.targetElo?`≈${bot.targetElo} Эло`:'Сильнейший движок'; $('bot-completed').hidden=!completedLevels.has(level+1);
+  $('bot-name').textContent=bot.name; $('bot-completed').hidden=!completedLevels.has(level+1);
+  $('bot-locked').textContent=level===5?'🔒 Stockfish пока недоступен':`🔒 Пройдите ${level} уровень для разблокировки`;
   $('bot-locked').hidden=!locked; $('bot-suspended').hidden=suspendedLevel===null;
   $('bot-play').disabled=locked || !sessionReady;
   $('bot-play').setAttribute('aria-label',locked ? `${bot.name}: временно недоступен` : 'Играть с ботом');
@@ -257,8 +258,10 @@ async function botMove() {
   if(level>=5) return;
   const current=++generation; thinking=true; status('Бот думает…');
   try {
-    if(!engine) engine=createStockfish(level);
-    const [move]=await Promise.all([engine.move(chess.fen()),wait(500)]);
+    if(!engine) engine=createLocalEngine();
+    const moves=chess.history({verbose:true}).map(m=>m.from+m.to+(m.promotion||''));
+    const [result]=await Promise.all([engine.search(new Chess().fen(),{ms:BOT_LEVELS[level].ms,depth:BOT_LEVELS[level].depth,moves}),wait(500)]);
+    const best=result.best, move={from:best.slice(0,2),to:best.slice(2,4),...(best[4]?{promotion:best[4]}:{})};
     if(current!==generation || phase!=='playing') return;
     cancelDrag(); selected=null; if(promotion?.premove) { promotion=null; reveal('promotion',false); } last=chess.move(move); thinking=false; draw(last); history(); if(pageVisible && !document.hidden) sound.play(last);
     if(!finishIfNeeded()) {
