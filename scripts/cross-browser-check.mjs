@@ -127,18 +127,24 @@ for(const name of requested){
     await worldHit.hover();
     assert.equal(await country.locator('.world-tile:not(:hover)').first().evaluate(el=>getComputedStyle(el).opacity),'0.55',`${name} other tiles fade`);
     await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.evaluate(()=>{window.__worldFrames=[];window.__worldCapture=true;function capture(){if(!window.__worldCapture)return;const map=document.querySelector('.world-map'),game=document.querySelector('.world-game'),cell=document.querySelector('.world-tile.is-chosen .world-cell');if(!game.hidden&&cell&&map.style.transform){const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}};window.__worldFrames.push({cell:rect(cell),board:rect(game.querySelector('.board')),opacity:+getComputedStyle(map).opacity,matrix:getComputedStyle(map).transform});}requestAnimationFrame(capture)}requestAnimationFrame(capture)});
     await worldHit.click();
     await page.waitForTimeout(120);
     const flight=await page.evaluate(()=>{const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}};return {cell:rect(document.querySelector('.world-tile.is-chosen .world-cell')),board:rect(document.querySelector('.world-game .board')),opacity:+getComputedStyle(document.querySelector('.world-map')).opacity,rail:document.querySelector('.world-game-rail').style.clipPath}});
     assert.ok(Math.abs(flight.cell.x-flight.board.x)<2&&Math.abs(flight.cell.y-flight.board.y)<2&&Math.abs(flight.cell.width-flight.board.width)<2,`${name} board follows selected map cell ${JSON.stringify(flight)}`);
     assert.ok(flight.opacity<1&&flight.opacity>0&&flight.rail.includes('inset'),`${name} coordinated map fade and rail reveal`);
-    await page.waitForTimeout(1000);await page.emulateMedia({reducedMotion:'reduce'});
+    await page.waitForTimeout(1000);
+    const samples=await page.evaluate(()=>{window.__worldCapture=false;return window.__worldFrames.filter(f=>f.opacity>.05&&f.opacity<.95)});
+    assert.ok(samples.length>1,`${name} captures intermediate world frames`);
+    for(const f of samples){const matrix=f.matrix.match(/^matrix\(([^)]+)\)$/)?.[1].split(',').map(Number);assert.ok(matrix&&Math.abs(matrix[0]-matrix[3])<.0001,`${name} map has uniform scale ${f.matrix}`);for(const k of ['x','y','width','height'])assert.ok(Math.abs(f.cell[k]-f.board[k])<1.5,`${name} cell and board stay aligned ${JSON.stringify(f)}`);assert.ok(Math.abs(f.cell.width-f.cell.height)<1,`${name} cell stays square ${JSON.stringify(f)}`);}
+    await page.emulateMedia({reducedMotion:'reduce'});
    }else await worldHit.evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
    assert.equal(await worldHit.getAttribute('aria-pressed'),'true');
    assert.equal(await page.locator('.world-tile.is-chosen').count(),1);
    await page.locator('.world-game:not([hidden]) .square').first().waitFor();
    assert.equal(await map.evaluate(el=>getComputedStyle(el).opacity),'0',`${name} map fades away`);
    assert.equal(await page.locator('.world-game-back').isVisible(),true);
+   assert.equal(await page.locator('.world-header').evaluate(el=>getComputedStyle(el).opacity),'0',`${name} world heading hidden during a game`);
    if(viewport.width===1440){const layout=await page.evaluate(()=>{const r=s=>{const x=document.querySelector(s).getBoundingClientRect();return {left:x.left,right:x.right,top:x.top,bottom:x.bottom}};return {sidebar:r('.app-sidebar'),frame:r('.world-frame'),board:r('.world-game .board'),rail:r('.world-game-rail')}});assert.ok(layout.frame.left>=layout.sidebar.right-1&&layout.board.left>=layout.sidebar.right&&layout.board.right<=layout.rail.left+1,`${name} navigation and board fit ${JSON.stringify(layout)}`);}
    assert.equal(worldStarts,0,`${name} no game starts before button`);
    await press(page.locator('.world-game-start'));

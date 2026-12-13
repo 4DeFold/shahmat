@@ -54,6 +54,7 @@
 .world-game-rail{overflow:auto;border-left:1px solid var(--foreground);background:var(--surface-raised);padding:28px 22px}
 .world-game-rail h3{font:700 11px sans-serif;letter-spacing:.12em;border-top:1px solid var(--foreground);padding-top:20px}.world-game-status{min-height:3em}.world-game-moves{padding-left:24px;line-height:1.8}
 .world-in-game .world-map{pointer-events:none}
+.world-in-game .world-header{opacity:0;pointer-events:none}
 @media(max-width:700px){.world-game{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.world-game-board-area{padding:10px 10px 0}.world-game-board-wrap{width:min(100%,max(150px,calc(100dvh - 390px)),460px)}.world-game-rail{border-left:0;border-top:1px solid var(--foreground);padding:8px 12px 52px;max-height:22vh}.world-game-rail h3{margin:5px 0;padding-top:5px}.world-game-status{min-height:0;margin:3px 0}.world-game-moves{display:flex;gap:24px;overflow-x:auto;margin:4px 0}}
 
 .world-promotion[hidden]{display:none}.world-promotion{display:flex;flex-wrap:wrap;gap:6px}.world-promotion button{border:1px solid var(--foreground);background:var(--surface);color:var(--foreground);padding:7px;cursor:pointer}

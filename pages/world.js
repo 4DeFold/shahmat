@@ -43,8 +43,10 @@ export function createWorldView(root,client=null,{onOpenProfile=()=>{},ownName=(
  function setBox(box){currentBox=box;map.setAttribute('viewBox',box.join(' '));}
  function clearFlight(){
   if(frame!==null)win.cancelAnimationFrame(frame);frame=null;
-  const flightFrame=root.querySelector('.world-frame'),wrap=root.querySelector('.world-game-board-wrap'),rail=root.querySelector('.world-game-rail');
-  flightFrame.style.removeProperty('transform');flightFrame.style.removeProperty('border-color');wrap.style.removeProperty('transform');wrap.style.removeProperty('transform-origin');map.style.removeProperty('opacity');rail.style.removeProperty('clip-path');rail.style.removeProperty('opacity');
+  const flightFrame=root.querySelector('.world-frame'),wrap=root.querySelector('.world-game-board-wrap'),rail=root.querySelector('.world-game-rail'),header=root.querySelector('.world-header');
+  flightFrame.style.removeProperty('clip-path');wrap.style.removeProperty('transform');wrap.style.removeProperty('transform-origin');
+  for(const prop of ['opacity','left','top','width','height','max-height','transform','transform-origin'])map.style.removeProperty(prop);
+  header.style.removeProperty('opacity');rail.style.removeProperty('clip-path');rail.style.removeProperty('opacity');
  }
  function animateBox(to,onProgress=()=>{}){
   if(frame!==null)win.cancelAnimationFrame(frame);frame=null;
@@ -53,18 +55,22 @@ export function createWorldView(root,client=null,{onOpenProfile=()=>{},ownName=(
   const tick=now=>{const t=Math.max(0,Math.min(1,(now-start)/duration)),ease=1-Math.pow(1-t,4);setBox(from.map((v,i)=>v+(to[i]-v)*ease));onProgress(ease);if(t<1&&!destroyed)frame=win.requestAnimationFrame(tick);else frame=null;};
   tick(start);
  }
- // The board, frame, map and rail share one timeline in both directions.
+ // Map and board move using uniform scales; the frame only clips their view.
+ // At each progress value the board covers the very same square on the map.
  function drawFlight(state,progress){
-  state.progress=progress;const {flightFrame,wrap,rail,tile,from,fr,br,boardX,boardY,originY,source,target}=state;
-  setBox(source.map((v,i)=>v+(target[i]-v)*progress));
-  const remaining=1-progress,sx=1+(from.width/fr.width-1)*remaining,sy=1+(from.height/fr.height-1)*remaining;
-  flightFrame.style.transform=`translate(${(from.left-fr.left)*remaining}px, ${(from.top-fr.top)*remaining}px) scale(${sx}, ${sy})`;
-  flightFrame.style.borderColor=`color-mix(in srgb, var(--foreground) ${remaining*100}%, transparent)`;
-  wrap.style.transformOrigin=`0 ${originY}px`;
-  const actual=flightFrame.getBoundingClientRect(),cell=tile.querySelector('.world-cell').getBoundingClientRect();
-  const x=(cell.left-actual.left)/sx,y=(cell.top-actual.top)/sy,w=cell.width/sx,h=cell.height/sy;
-  wrap.style.transform=`translate(${x-boardX}px, ${y-boardY}px) scale(${w/br.width}, ${h/br.height})`;
-  map.style.opacity=String(remaining);rail.style.clipPath=`inset(0 0 0 ${remaining*100}%)`;rail.style.opacity=String(progress);
+  state.progress=progress;
+  const {flightFrame,wrap,rail,header,from,fr,br,wr,sourceMap,sourceCell}=state,remaining=1-progress;
+  const cellX=sourceCell.left+(br.left-sourceCell.left)*progress,cellY=sourceCell.top+(br.top-sourceCell.top)*progress;
+  const size=sourceCell.width+(br.width-sourceCell.width)*progress;
+  const mapScale=1+(br.width/sourceCell.width-1)*progress;
+  const tx=cellX-sourceMap.left-(sourceCell.left-sourceMap.left)*mapScale;
+  const ty=cellY-sourceMap.top-(sourceCell.top-sourceMap.top)*mapScale;
+  Object.assign(map.style,{left:`${sourceMap.left-fr.left-flightFrame.clientLeft}px`,top:`${sourceMap.top-fr.top-flightFrame.clientTop}px`,width:`${sourceMap.width}px`,height:`${sourceMap.height}px`,maxHeight:'none',transformOrigin:'0 0',transform:`translate(${tx}px, ${ty}px) scale(${mapScale})`,opacity:String(remaining)});
+  wrap.style.transformOrigin=`0 ${br.top-wr.top}px`;
+  wrap.style.transform=`translate(${cellX-br.left}px, ${cellY-br.top}px) scale(${size/br.width})`;
+  const top=(from.top-fr.top)*remaining,right=(fr.right-from.right)*remaining,bottom=(fr.bottom-from.bottom)*remaining,left=(from.left-fr.left)*remaining;
+  flightFrame.style.clipPath=`inset(${top}px ${right}px ${bottom}px ${left}px)`;
+  header.style.opacity=String(remaining);rail.style.clipPath=`inset(0 0 0 ${remaining*100}%)`;rail.style.opacity=String(progress);
  }
  function runFlight(state,reverse,done=()=>{}){
   if(frame!==null)win.cancelAnimationFrame(frame);frame=null;
@@ -74,14 +80,12 @@ export function createWorldView(root,client=null,{onOpenProfile=()=>{},ownName=(
   const initial=reverse?(low+high)/2:0,start=win.performance.now();
   const tick=now=>{const elapsed=(now-start)/900,t=reverse?Math.max(0,initial-elapsed):Math.min(1,elapsed);drawFlight(state,ease(t));if((reverse?t>0:t<1)&&!destroyed)frame=win.requestAnimationFrame(tick);else{frame=null;done();}};tick(start);
  }
- if(client)gameView=createWorldGame(root,client,{ownName,onChange:refreshTerritory,onEnter(tile,board,from){
+ if(client)gameView=createWorldGame(root,client,{ownName,onChange:refreshTerritory,onEnter(tile,board,from,source){
   profileCard?.hide();root.classList.remove('world-enter');clearFlight();
-  const flightFrame=root.querySelector('.world-frame'),wrap=root.querySelector('.world-game-board-wrap'),rail=root.querySelector('.world-game-rail'),hit=tile.querySelector('.world-hit');
-  const mr=map.getBoundingClientRect(),br=board.getBoundingClientRect(),wr=wrap.getBoundingClientRect(),fr=flightFrame.getBoundingClientRect();
-  if(!mr.width||!br.width||!fr.width||!from.width){flight=null;return;}
-  const scale=br.width/(data.size-gap),cx=Number(hit.getAttribute('x'))+data.size/2,cy=Number(hit.getAttribute('y'))+data.size/2;
-  const target=[cx-(br.left+br.width/2-mr.left)/scale,cy-(br.top+br.height/2-mr.top)/scale,mr.width/scale,mr.height/scale];
-  flight={flightFrame,wrap,rail,tile,from,fr,br,boardX:br.left-fr.left,boardY:br.top-fr.top,originY:br.top-wr.top,source:currentBox.slice(),target,progress:0};
+  const flightFrame=root.querySelector('.world-frame'),wrap=root.querySelector('.world-game-board-wrap'),rail=root.querySelector('.world-game-rail'),header=root.querySelector('.world-header');
+  const br=board.getBoundingClientRect(),wr=wrap.getBoundingClientRect(),fr=flightFrame.getBoundingClientRect(),sourceMap=source.map,sourceCell=source.cell;
+  if(!sourceMap?.width||!sourceCell?.width||!br.width||!fr.width||!from.width){flight=null;map.style.opacity='0';return;}
+  flight={flightFrame,wrap,rail,header,from,fr,br,wr,sourceMap,sourceCell,source:currentBox.slice(),progress:0};
   runFlight(flight,false,()=>{clearFlight();map.style.opacity='0';});
  },onLeave(finish){
   if(!flight){finish();return;}

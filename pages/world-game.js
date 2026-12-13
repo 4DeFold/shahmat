@@ -60,8 +60,8 @@ export function createWorldGame(root,client,{onClose=()=>{},onLeave=finish=>fini
  }
  function open(tile,{occupied=false,mode='individual'}={}){
   worldMode=mode;
-  const from=frame.getBoundingClientRect(),current=++sequence;active=true;closing=false;game=null;cellId=Number(tile.dataset.cellId);chess=new Chess();last=null;selected=null;premoves=[];historyIndex=null;pendingPromotion=null;promotion.hidden=true;loading=false;failedMove=null;retry.hidden=true;board.classList.remove('black');botAvatar.src='/pieces/cburnett/bP.svg';annotations.clear();render();message(occupied?'Клетка занята.':'');start.hidden=occupied;start.disabled=false;
-  overlay.hidden=false;root.classList.add('world-in-game');loadAvatar(current);onEnter(tile,board,from);
+  const from=frame.getBoundingClientRect(),sourceMap=root.querySelector('.world-map').getBoundingClientRect(),sourceCell=tile.querySelector('.world-cell')?.getBoundingClientRect(),current=++sequence;active=true;closing=false;game=null;cellId=Number(tile.dataset.cellId);chess=new Chess();last=null;selected=null;premoves=[];historyIndex=null;pendingPromotion=null;promotion.hidden=true;loading=false;failedMove=null;retry.hidden=true;board.classList.remove('black');botAvatar.src='/pieces/cburnett/bP.svg';annotations.clear();render();message(occupied?'Клетка занята.':'');start.hidden=occupied;start.disabled=false;
+  overlay.hidden=false;root.classList.add('world-in-game');loadAvatar(current);onEnter(tile,board,from,{map:sourceMap,cell:sourceCell});
  }
  async function begin(){
   if(!active||closing||loading||game)return;const current=sequence;loading=true;start.disabled=true;message('Загрузка…');
