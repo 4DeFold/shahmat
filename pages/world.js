@@ -7,7 +7,7 @@ export function createWorldView(root) {
  const svg=(name,attributes={})=>{const node=doc.createElementNS(ns,name);for(const [key,value] of Object.entries(attributes))node.setAttribute(key,String(value));return node;};
  const grid=svg('g',{'class':'world-grid'}),gap=.8,countries=new Map();
  const whole=[0,0,data.columns*data.size,data.rows*data.size];
- let mode='individual',selectedCountry=null,selectedTile=null,frame=null,indicatorFrame=null,destroyed=false,currentBox=whole.slice();
+ let mode='individual',selectedCountry=null,selectedTile=null,frame=null,indicatorFrame=null,destroyed=false,currentBox=whole.slice(),press=null,suppressPointerClick=false;
  map.setAttribute('viewBox',whole.join(' '));
  map.style.setProperty('--map-ratio',`${data.columns} / ${data.rows}`);
  for(const [column,row,country] of data.cells){
@@ -17,7 +17,7 @@ export function createWorldView(root) {
   }
   const entry=countries.get(country),x=column*data.size,y=row*data.size,id=row*data.columns+column;
   const tile=svg('g',{'class':'world-tile','data-cell-id':id});
-  const cell=svg('rect',{'class':'world-cell',x:x+gap/2,y:y+gap/2,width:data.size-gap,height:data.size-gap,'aria-hidden':'true'});
+  const cell=svg('rect',{'class':'world-cell',x:x+gap/2,y:y+gap/2,width:data.size-gap,height:data.size-gap,rx:(data.size-gap)*.06,'aria-hidden':'true'});
   // A transparent full-size hit target bridges the visible gutters without
   // painting over them; adjacent countries still meet at the grid boundary.
   const hit=svg('rect',{'class':'world-hit',x,y,width:data.size,height:data.size,tabindex:'-1','aria-label':`${entry.name}, ${row+1}, ${column+1}`});
@@ -62,12 +62,34 @@ export function createWorldView(root) {
   const first=!indicator.classList.contains('is-ready');indicator.style.width=`${active.offsetWidth}px`;indicator.style.height=`${active.offsetHeight}px`;indicator.style.transform=`translate(${active.offsetLeft}px, ${active.offsetTop}px)`;if(first)void indicator.offsetWidth;indicator.classList.add('is-ready');
  }
  function scheduleIndicator(){if(!win.requestAnimationFrame){positionIndicator();return;}if(indicatorFrame!==null)win.cancelAnimationFrame(indicatorFrame);indicatorFrame=win.requestAnimationFrame(()=>{indicatorFrame=null;if(!destroyed)positionIndicator();});}
+ function selectHit(hit){
+  const group=hit.closest('.world-country');if(!selectedCountry)chooseCountry(group.dataset.country);else chooseTile(hit.closest('.world-tile'));
+ }
+ // A physical trackpad click can move a few pixels while it is held down.
+ // Retain its original cell until release instead of relying on the browser's
+ // click target, which may become the common SVG ancestor after that movement.
+ function onPointerDown(event){
+  const hit=event.target.closest?.('.world-hit');
+  if(!hit||!map.contains(hit)||event.button!==0||!event.isPrimary)return;
+  press={id:event.pointerId,hit,x:event.clientX,y:event.clientY};
+  hit.setPointerCapture?.(event.pointerId);
+ }
+ function onPointerUp(event){
+  if(!press||press.id!==event.pointerId)return;
+  const start=press;press=null;
+  suppressPointerClick=true;
+  win.setTimeout(()=>{suppressPointerClick=false;},0);
+  if(Math.hypot(event.clientX-start.x,event.clientY-start.y)>20)return;
+  selectHit(start.hit);
+ }
+ function onPointerCancel(event){if(press?.id===event.pointerId)press=null;}
  function onClick(event){
+  if(suppressPointerClick&&event.detail!==0){event.preventDefault();return;}
   const button=event.target.closest('button[data-world-mode]');
   if(button){if(button.dataset.worldMode===mode)return;mode=button.dataset.worldMode;root.dataset.worldMode=mode;for(const item of modes)item.setAttribute('aria-pressed',String(item===button));scheduleIndicator();return;}
   if(event.target.closest('.world-back')){resetCountry({focus:true});return;}
   const hit=event.target.closest('.world-hit');if(!hit||!map.contains(hit))return;
-  const group=hit.closest('.world-country');if(!selectedCountry)chooseCountry(group.dataset.country);else chooseTile(hit.closest('.world-tile'));
+  selectHit(hit);
  }
  function onKey(event){
   if(event.key==='Escape'&&selectedCountry){event.preventDefault();resetCountry({focus:true});return;}
@@ -76,7 +98,7 @@ export function createWorldView(root) {
   if(!selectedCountry&&target===group){event.preventDefault();chooseCountry(group.dataset.country);countries.get(selectedCountry)?.tiles[0]?.hit.focus({preventScroll:true});}
   else if(selectedCountry&&target.classList.contains('world-hit')){event.preventDefault();chooseTile(target.closest('.world-tile'));}
  }
- root.addEventListener('click',onClick);root.addEventListener('keydown',onKey);win.addEventListener('resize',scheduleIndicator);
+ map.addEventListener('pointerdown',onPointerDown);map.addEventListener('pointerup',onPointerUp);map.addEventListener('pointercancel',onPointerCancel);root.addEventListener('click',onClick);root.addEventListener('keydown',onKey);win.addEventListener('resize',scheduleIndicator);
  doc.fonts?.ready.then(()=>{if(!destroyed)scheduleIndicator();});
- return {show(){root.classList.remove('world-enter');void root.offsetWidth;root.classList.add('world-enter');scheduleIndicator();},hide(){root.classList.remove('world-enter');resetCountry({animate:false});},destroy(){destroyed=true;if(frame!==null)win.cancelAnimationFrame(frame);if(indicatorFrame!==null)win.cancelAnimationFrame(indicatorFrame);root.removeEventListener('click',onClick);root.removeEventListener('keydown',onKey);win.removeEventListener('resize',scheduleIndicator);}};
+ return {show(){root.classList.remove('world-enter');void root.offsetWidth;root.classList.add('world-enter');scheduleIndicator();},hide(){root.classList.remove('world-enter');resetCountry({animate:false});},destroy(){destroyed=true;if(frame!==null)win.cancelAnimationFrame(frame);if(indicatorFrame!==null)win.cancelAnimationFrame(indicatorFrame);map.removeEventListener('pointerdown',onPointerDown);map.removeEventListener('pointerup',onPointerUp);map.removeEventListener('pointercancel',onPointerCancel);root.removeEventListener('click',onClick);root.removeEventListener('keydown',onKey);win.removeEventListener('resize',scheduleIndicator);}};
 }

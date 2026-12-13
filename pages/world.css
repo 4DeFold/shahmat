@@ -3,7 +3,8 @@
 .world-heading{display:flex;align-items:center;gap:14px}
 .world-header h2{margin:0;font:400 clamp(42px,5vw,66px)/1 'Playfair Display',Georgia,serif;letter-spacing:-.035em}
 .world-header h2 span{color:var(--accent)}
-.world-back{width:44px;height:44px;display:grid;place-items:center;padding:8px;background:transparent;border:1px solid var(--foreground);color:var(--foreground);cursor:pointer}
+.world-back{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);z-index:2;width:44px;height:44px;display:grid;place-items:center;padding:8px;background:transparent;border:1px solid var(--foreground);color:var(--foreground);cursor:pointer}
+.world-back[hidden]{display:none}
 .world-back svg{width:24px;height:24px;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .world-modes{position:relative;display:flex;gap:0;border:1px solid var(--foreground);flex:none}
 .world-mode-indicator{position:absolute;left:0;top:0;background:var(--accent);pointer-events:none;opacity:0}
@@ -16,7 +17,7 @@
 .world-country:focus-visible .world-cell,.world-hit:focus-visible{outline:none;stroke:var(--foreground);stroke-width:1.5;vector-effect:non-scaling-stroke}
 @media(hover:hover){.world-mode:hover:not([aria-pressed=true]),.world-back:hover{background:var(--surface)}}
 .world-stage{width:100%;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
-.world-frame{width:100%;border:1px solid var(--foreground);padding:clamp(12px,2vw,28px);display:flex;align-items:center;justify-content:center;box-sizing:border-box;overflow:hidden}
+.world-frame{position:relative;width:100%;border:1px solid var(--foreground);padding:clamp(12px,2vw,28px);display:flex;align-items:center;justify-content:center;box-sizing:border-box;overflow:hidden}
 .world-map{display:block;width:100%;max-height:calc(100dvh - 270px);aspect-ratio:var(--map-ratio);overflow:hidden;touch-action:manipulation}
 .world-cell{fill:color-mix(in srgb,var(--accent) 55%,var(--surface-raised));pointer-events:none}
 .world-hit{fill:transparent;pointer-events:all;cursor:pointer}
@@ -25,7 +26,7 @@
  .world-map:not(.is-zoomed) .world-grid:has(.world-country:hover) .world-country:not(:hover){opacity:.55}
  .world-map.is-zoomed .world-country.is-selected:has(.world-hit:hover) .world-tile:not(:has(.world-hit:hover)){opacity:.55}
 }
-.world-map.is-zoomed .world-country:not(.is-selected){opacity:.55}
+.world-map.is-zoomed .world-country:not(.is-selected){opacity:.27}
 .world-map.is-zoomed .world-country:not(.is-selected) .world-hit{pointer-events:none}
 .world-tile.is-chosen .world-cell{stroke:var(--foreground);stroke-width:1.4;vector-effect:non-scaling-stroke}
 .world-enter .world-header{animation:world-heading .65s cubic-bezier(.22,1,.36,1) both}
@@ -36,7 +37,3 @@
 @media(max-width:700px),(max-height:500px) and (pointer:coarse){.landing:has(.dashboard:not([hidden]) #page-world:not([hidden])){padding-top:76px;padding-bottom:24px}.world-page{min-height:calc(100dvh - 100px)}.world-header{align-items:flex-start;flex-direction:column;gap:22px;margin-bottom:20px}.world-mode{padding-inline:18px}.world-map{max-height:none}.world-stage{align-items:center}}
 @media(prefers-reduced-motion:reduce){.world-page *{animation:none!important;transition:none!important}}
 .landing:has(.dashboard:not([hidden]) #page-world:not([hidden])) .dashboard{width:100%}
-@media(hover:hover) and (prefers-reduced-motion:no-preference){
- #nav-world:hover .world-globe-meridians{animation:world-globe-spin 2.4s linear infinite}
-}
-@keyframes world-globe-spin{to{transform:translateX(-6px)}}

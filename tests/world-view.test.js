@@ -28,7 +28,7 @@ test('gap hit areas select a country, zoom, select individual cells and return',
  const dom=new JSDOM(html,{pretendToBeVisual:true}),win=dom.window;win.matchMedia=()=>({matches:true});
  const root=win.document.querySelector('#page-world'),view=createWorldView(root),map=root.querySelector('.world-map');
  const cells=[...root.querySelectorAll('.world-cell')],hits=[...root.querySelectorAll('.world-hit')];assert.equal(cells.length,geography.cells.length);assert.equal(hits.length,cells.length);
- for(const cell of cells){assert.equal(cell.getAttribute('width'),cell.getAttribute('height'));const hit=cell.parentElement.querySelector('.world-hit');assert.equal(Number(hit.getAttribute('width')),geography.size);assert.ok(Number(hit.getAttribute('width'))>Number(cell.getAttribute('width')));assert.equal(cell.hasAttribute('rx'),false);}
+ for(const cell of cells){assert.equal(cell.getAttribute('width'),cell.getAttribute('height'));const hit=cell.parentElement.querySelector('.world-hit');assert.equal(Number(hit.getAttribute('width')),geography.size);assert.ok(Number(hit.getAttribute('width'))>Number(cell.getAttribute('width')));assert.ok(Number(cell.getAttribute('rx'))>0&&Number(cell.getAttribute('rx'))<Number(cell.getAttribute('width'))*.1);}
  assert.equal(map.querySelectorAll('path').length,0);
  const groups=[...map.querySelectorAll('.world-country')];assert.equal(groups.length,new Set(geography.cells.map(c=>String(c[2]))).size);
  for(const [column,row,country] of geography.cells){const tile=map.querySelector(`[data-cell-id="${row*geography.columns+column}"]`);assert.equal(tile.closest('.world-country').dataset.country,country);}
@@ -42,7 +42,25 @@ test('gap hit areas select a country, zoom, select individual cells and return',
  view.show();view.hide();view.destroy();dom.window.close();
 });
 
-test('world has frame, sliding mode indicator, animated globe vectors and reduced motion',async()=>{
- const [app,shell,css,vercel]=await Promise.all(['app.js','pages/app-shell.html','pages/world.css','vercel.json'].map(f=>readFile(f,'utf8')));
- assert.match(shell,/id="nav-world"[^>]*href="\/world"/);assert.match(app,/world: \(\) => import/);assert.ok(JSON.parse(vercel).rewrites.some(r=>r.source==='/world'&&r.destination==='/index.html'));assert.match(css,/\.world-frame\{[^}]*border:/);assert.match(css,/#nav-world:hover .world-globe-meridians\{animation:world-globe-spin/);assert.match(css,/prefers-reduced-motion:no-preference/);assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);assert.match(css,/\.world-mode-indicator\.is-ready/);assert.match(css,/\.world-map\.is-zoomed \.world-country:not\(\.is-selected\)/);assert.match(css,/\.world-tile:not\(:has\(\.world-hit:hover\)\)/);
+test('world has frame, sliding mode indicator, watch-style globe and reduced motion',async()=>{
+ const [app,shell,css,vercel,motion]=await Promise.all(['app.js','pages/app-shell.html','pages/world.css','vercel.json','motion/shell.css'].map(f=>readFile(f,'utf8')));
+ assert.match(shell,/id="nav-world"[^>]*href="\/world"/);assert.match(app,/world: \(\) => import/);assert.ok(JSON.parse(vercel).rewrites.some(r=>r.source==='/world'&&r.destination==='/index.html'));assert.match(css,/\.world-frame\{[^}]*border:/);assert.match(motion,/#nav-watch:hover .sidebar-icon svg, #nav-world:hover .sidebar-icon svg/);assert.doesNotMatch(shell,/world-globe-meridians/);assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);assert.match(css,/\.world-mode-indicator\.is-ready/);assert.match(css,/\.world-map\.is-zoomed \.world-country:not\(\.is-selected\)/);assert.match(css,/\.world-tile:not\(:has\(\.world-hit:hover\)\)/);
+});
+
+
+test('held trackpad click uses the original tile despite small pointer movement',()=>{
+ const dom=new JSDOM(html,{pretendToBeVisual:true}),win=dom.window;win.matchMedia=()=>({matches:true});
+ const root=win.document.querySelector('#page-world'),view=createWorldView(root),map=root.querySelector('.world-map'),hit=root.querySelector('[data-country="398"] .world-hit');
+ function pointer(target,type,x,y){const event=new win.Event(type,{bubbles:true});Object.assign(event,{button:0,isPrimary:true,pointerId:1,clientX:x,clientY:y});target.dispatchEvent(event);}
+ pointer(hit,'pointerdown',100,100);pointer(map,'pointerup',108,106);
+ assert.equal(root.dataset.worldCountry,'398');
+ // The synthesized mouse click must not also select a tile after the country.
+ hit.dispatchEvent(new win.MouseEvent('click',{bubbles:true,detail:1}));
+ assert.equal(root.querySelectorAll('.world-tile.is-chosen').length,0);
+ root.querySelector('.world-back').click();
+ pointer(hit,'pointerdown',100,100);pointer(map,'pointerup',145,100);
+ assert.equal(root.dataset.worldCountry,undefined);
+ pointer(hit,'pointerdown',100,100);pointer(map,'pointercancel',100,100);pointer(map,'pointerup',100,100);
+ assert.equal(root.dataset.worldCountry,undefined);
+ view.destroy();dom.window.close();
 });

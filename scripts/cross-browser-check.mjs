@@ -98,13 +98,16 @@ for(const name of requested){
     const gap=await worldHit.evaluate(hit=>{const visible=hit.previousElementSibling,hr=hit.getBoundingClientRect(),vr=visible.getBoundingClientRect();return {x:(hr.left+vr.left)/2,y:(hr.top+hr.bottom)/2}});
     await page.mouse.move(gap.x,gap.y);
     assert.equal(await country.evaluate(el=>el.matches(':hover')),true,`${name} country hovered in the gap`);
-    await worldHit.click();
+    // Physical trackpad-style press, with a small movement while held.
+    const point=await worldHit.boundingBox();
+    await page.mouse.move(point.x+point.width/2,point.y+point.height/2);
+    await page.mouse.down();await page.mouse.move(point.x+point.width/2+3,point.y+point.height/2+2);await page.mouse.up();
    } else {
     await worldHit.evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
    }
    assert.equal(await page.locator('#page-world').getAttribute('data-world-country'),'398');
    assert.notEqual(await map.getAttribute('viewBox'),fullBox,`${name} country zoom`);
-   assert.equal(await page.locator('.world-country:not(.is-selected)').first().evaluate(el=>getComputedStyle(el).opacity),'0.55');
+   assert.equal(await page.locator('.world-country:not(.is-selected)').first().evaluate(el=>getComputedStyle(el).opacity),'0.27');
    if(!touch && viewport.width===1440){
     await worldHit.hover();
     assert.equal(await country.locator('.world-tile:not(:hover)').first().evaluate(el=>getComputedStyle(el).opacity),'0.55',`${name} other tiles fade`);
