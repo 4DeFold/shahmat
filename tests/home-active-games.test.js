@@ -6,14 +6,14 @@ import {createHomeActiveGames} from '../pages/home-active-games.js';
 test('active game polling only adds newly seen games and never changes existing cards',async()=>{
  const dom=new JSDOM('<main><section id="home-active-games" hidden></section></main>'),{window}=dom;
  const oldDocument=globalThis.document,oldInterval=globalThis.setInterval,oldClear=globalThis.clearInterval;
- let tick,requests=0,fail=false,game={id:'g1',moves:[],mode:'blitz',white_id:'player',black_name:'Opponent'},botGames=[];
+ let tick,intervalMs,requests=0,fail=false,game={id:'g1',moves:[],mode:'blitz',white_id:'player',black_name:'Opponent'},botGames=[];
  const user={id:'player'};
  const client={auth:{async getUser(){return {data:{user}}}},functions:{async invoke(){requests++;return fail?{error:Error('temporary')}:{data:{game}}}},from(){return {select(){return this},eq(){return this},order(){return this},limit(){return Promise.resolve({data:botGames,error:null})}}}};
- globalThis.document=window.document;Object.defineProperty(window.document,'hidden',{value:false});globalThis.setInterval=fn=>(tick=fn,1);globalThis.clearInterval=()=>{};
+ globalThis.document=window.document;Object.defineProperty(window.document,'hidden',{value:false});globalThis.setInterval=(fn,ms)=>(tick=fn,intervalMs=ms,1);globalThis.clearInterval=()=>{};
  try{
   const stop=createHomeActiveGames(window.document.querySelector('main'),client);
   await new Promise(resolve=>setTimeout(resolve,0));
-  const host=window.document.querySelector('#home-active-games');assert.equal(requests,1);const card=host.querySelector('.home-live-card');assert.ok(card);const board=card.querySelector('.home-live-board');
+  const host=window.document.querySelector('#home-active-games');assert.equal(requests,1);assert.equal(intervalMs,10000);const card=host.querySelector('.home-live-card');assert.ok(card);const board=card.querySelector('.home-live-board');
   game={...game,moves:['e4'],black_name:'Renamed opponent'};botGames=[{id:'g2',level:2,player_color:'w',moves:[],status:'active'}];
   await tick();await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(requests,2);assert.equal(host.querySelector('.home-live-card'),card);assert.equal(card.querySelector('.home-live-board'),board);assert.match(card.textContent,/Opponent/);
