@@ -206,9 +206,24 @@ for(const name of requested){
    for(const r of rects)assert.ok(r.top>=0&&r.left>=0&&r.bottom<=r.height+1&&r.right<=r.width+1,`${name} lobby overflow ${JSON.stringify(rects)}`);
    if(viewport.width<=700)assert.ok(rects[0].bottom<=rects[1].top+1,`${name} mobile cards stacked`);
    await f.locator('#lobby-stage [data-kind=rated] .lobby-online-value').getByText('7').waitFor();
-   await press(f.locator('#lobby-stage [data-kind=rated]'));assert.equal(await f.locator('#lobby-stage .choice-card').count(),5);assert.equal(await f.locator('#lobby-site-online').isVisible(),false);assert.ok(await f.locator('#lobby-stage .choice-card:disabled').isDisabled());
+   await press(f.locator('#lobby-stage [data-kind=rated]'));assert.equal(await f.locator('#lobby-stage .choice-card').count(),5);assert.equal(await f.locator('#lobby-site-online').isVisible(),false);assert.equal(await f.locator('#lobby-stage [data-mode=custom]').isEnabled(),true);
    const checkLobbyFit=async()=>{const boxes=await f.locator('#lobby-stage .choice-card, #lobby-back').evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:innerHeight,width:innerWidth}}));for(const r of boxes)assert.ok(r.top>=0&&r.left>=0&&r.bottom<=r.height+1&&r.right<=r.width+1,`${name} choice overflow ${JSON.stringify(boxes)}`);assert.ok(boxes.at(-1).top>=Math.max(...boxes.slice(0,-1).map(b=>b.bottom))-1,'back below cards');};
    await checkLobbyFit();assert.equal(await f.locator('#lobby-stage .choice-icon .choice-symbol').count(),4);assert.equal(await f.locator('#lobby-stage .choice-icon svg').count(),1);
+   if(viewport.width===1440){
+    await press(f.locator('[data-mode=custom]'));assert.equal(await f.locator('[data-custom]').count(),4);
+    await press(f.locator('[data-custom=ultra]'));await f.locator('.custom-game:not([hidden])').waitFor();
+    assert.match(await f.locator('.custom-local').textContent(),/без рейтинга/);await press(f.locator('.custom-rail .new-game'));
+    await press(f.locator('.custom-board [data-square=e2]'));await press(f.locator('.custom-board [data-square=e4]'));
+    assert.equal(await f.locator('.custom-board [data-square=e4] .piece').count(),1);await press(f.locator('.custom-rail .lobby-change'));
+    await press(f.locator('[data-custom=daily]'));assert.equal(await f.locator('.custom-clock strong').first().textContent(),'24:00:00');await press(f.locator('.custom-rail .lobby-change'));
+    await press(f.locator('[data-custom=bughouse]'));assert.equal(await f.locator('.custom-board').count(),2);await press(f.locator('.custom-rail .new-game'));
+    const first=f.locator('.custom-board').nth(0),second=f.locator('.custom-board').nth(1);
+    for(const [board,from,to] of [[first,'e2','e4'],[first,'d7','d5'],[first,'e4','d5'],[second,'e2','e4']]){await press(board.locator(`[data-square=${from}]`));await press(board.locator(`[data-square=${to}]`));}
+    const pocket=f.locator('.custom-board-box').nth(1).locator('.custom-pocket-piece');assert.equal(await pocket.count(),1);await press(pocket);await press(second.locator('[data-square=e6]'));assert.equal(await second.locator('[data-square=e6] .piece').count(),1);
+    await press(f.locator('.custom-rail .lobby-change'));await press(f.locator('[data-custom=four]'));assert.equal(await f.locator('.custom-quad .square').count(),160);await press(f.locator('.custom-rail .new-game'));
+    await press(f.locator('.custom-quad [data-coord=\"12,3\"]'));await press(f.locator('.custom-quad [data-coord=\"10,3\"]'));assert.match(await f.locator('.custom-status').textContent(),/Синие/);
+    await press(f.locator('.custom-rail .lobby-change'));await press(f.locator('#lobby-back'));
+   }
    await press(f.locator('#lobby-stage .choice-card').nth(1));assert.equal(await f.locator('#lobby-stage .time-card').count(),4);await checkLobbyFit();assert.equal(await f.locator('#lobby-stage .time-card .choice-icon').count(),0);await f.locator('#lobby-stage .time-card').first().locator('.lobby-online-value').getByText('7').waitFor();await press(f.locator('#lobby-stage .time-card').nth(0));
    await f.locator('#board .square').first().waitFor({state:'visible'});assert.equal(await f.locator('#board .square').count(),64);await checkBoardLayout(f,'online');
    await page.goto(`${base}/archive`);f=page.frameLocator('#archive-frame');await f.locator('[data-count=total]').getByText('24').waitFor();assert.equal(await f.locator('#archive-app > .archive-loading-overlay #archive-status').count(),1);assert.equal(await f.locator('[data-count=blitz]').textContent(),'16');await f.locator('.archive-card').first().click();assert.equal(await f.locator('#archive-stats').isVisible(),false);await f.locator('#archive-detail').waitFor({state:'visible'});assert.equal(await f.locator('#board .square').count(),64);await checkBoardLayout(f,'archive');assert.equal(await f.locator('#black-name').textContent(),'Бот 1 уровень');assert.match(await f.locator('#archive-top-avatar').getAttribute('src'),/bP\.svg$/);

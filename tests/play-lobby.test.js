@@ -10,14 +10,14 @@ test('demo validates real mates and exposes exactly the final three plies',()=>{
  assert.deepEqual(last.moves,['e5','g4','Qh4#']);const chess=new Chess(last.fen);for(const move of last.moves)chess.move(move);assert.equal(chess.isCheckmate(),true);
  assert.equal(lastThree(['e4','e5','Nf3']),null);assert.equal(lastThree(['invalid','e5','Qh4#']),null);
 });
-test('lobby steps preserve kind and exact time; custom is disabled and back works',async()=>{
+test('lobby steps preserve kind and exact time; custom is available and back works',async()=>{
  const dom=new JSDOM(html,{url:'https://example.com',pretendToBeVisual:true});let selected;
  const lobby=createPlayLobby({document:dom.window.document,client:{rpc:async()=>({data:[{moves:['f3','e5','g4','Qh4#']}]})},onChoose:value=>{selected=value;return true;}});
  try{
   await lobby.activate();const d=dom.window.document;
   assert.equal(d.querySelectorAll('.kind-card').length,2);
   lobby.setSiteOnline(42); assert.equal(d.querySelector('#lobby-site-online-value').textContent,'42'); assert.equal(d.querySelector('#lobby-site-online').hidden,false);
-  d.querySelector('[data-kind=friendly]').click(); assert.equal(d.querySelector('#lobby-site-online').hidden,true);assert.equal(d.querySelectorAll('.choice-card').length,5);assert.equal(d.querySelector('.choice-card:disabled').textContent.includes('Кастом'),true);
+  d.querySelector('[data-kind=friendly]').click(); assert.equal(d.querySelector('#lobby-site-online').hidden,true);assert.equal(d.querySelectorAll('.choice-card').length,5);assert.equal(d.querySelector('[data-mode=custom]').disabled,false);
   d.querySelectorAll('.choice-card')[1].click();assert.equal(d.querySelectorAll('.time-card').length,4);assert.deepEqual(controls.blitz,['3+0','3+2','5+0','5+3']);
   d.getElementById('lobby-back').click();assert.equal(d.querySelectorAll('.choice-card').length,5);
   d.querySelectorAll('.choice-card')[1].click();d.querySelectorAll('.time-card')[1].click();
@@ -34,7 +34,7 @@ test('live pool counts aggregate by kind, mode and control and poll every two se
  try {
   await lobby.activate();await flush();assert.equal(interval,2000);assert.equal(requests,1);
   assert.deepEqual([...d.querySelectorAll('.lobby-online-value')].map(x=>x.textContent),['4','5']);
-  d.querySelector('[data-kind=rated]').click();assert.deepEqual([...d.querySelectorAll('.lobby-online-value')].map(x=>x.textContent),['0','5','0','0','0']);
+  d.querySelector('[data-kind=rated]').click();assert.deepEqual([...d.querySelectorAll('.lobby-online-value')].map(x=>x.textContent),['0','5','0','0']);
   d.querySelectorAll('.choice-card')[1].click();assert.deepEqual([...d.querySelectorAll('.lobby-online-value')].map(x=>x.textContent),['2','3','0','0']);
   rows=[{game_kind:'rated',mode:'blitz',time_control:'3',online:7}];tick();await flush();assert.deepEqual([...d.querySelectorAll('.lobby-online-value')].map(x=>x.textContent),['7','0','0','0']);
   lobby.setVisible(false);assert.equal(tick,null);lobby.setVisible(true);await flush();assert.equal(requests,3);

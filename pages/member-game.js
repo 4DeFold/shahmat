@@ -603,6 +603,7 @@ export function createMemberGame({ document, api, opponentName = async () => nul
   if (win.parent === win) revealPieces();
   return {
     navigateHistory, setThreat, clearThreats,
+    canOpenCustom() { return !destroyed && !!userId && ready && phase === 'idle' && !snapshot; },
     async joinInvited(gameId) {
       if (!userId || destroyed || (phase === 'active' && snapshot?.id !== gameId)) return false;
       try {

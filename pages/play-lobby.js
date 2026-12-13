@@ -42,7 +42,7 @@ export function createOnlineCount(element, win) {
  };
 }
 
-export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
+export function createPlayLobby({document,client,onChoose,onOpenBoard,onCustomChoose=()=>{}}) {
  const win=document.defaultView, root=document.getElementById('play-lobby'), shell=document.getElementById('member-game');
  const stage=document.getElementById('lobby-stage'), back=document.getElementById('lobby-back'), siteOnline=document.getElementById('lobby-site-online');
  const siteCounter=siteOnline ? createOnlineCount(siteOnline.querySelector('#lobby-site-online-value'),win) : null;
@@ -263,7 +263,13 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
     const button=document.createElement('button');button.type='button';button.className='choice-card lobby-card';button.dataset.mode=key;button.innerHTML=`<span class="choice-icon">${data.icon}</span><strong>${data.name}</strong>`;
     countFor(button,row=>row.kind===kind&&row.mode===key);button.addEventListener('click',()=>{mode=key;show('controls',{source:button});});stage.append(button);
    }
-   const custom=document.createElement('button');custom.type='button';custom.disabled=true;custom.className='choice-card lobby-card';custom.innerHTML=`<span class="choice-icon">${icon('<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>')}</span><strong>Кастом</strong>`;countFor(custom,()=>false);stage.append(custom);
+   const custom=document.createElement('button');custom.type='button';custom.className='choice-card lobby-card';custom.dataset.mode='custom';custom.innerHTML=`<span class="choice-icon">${icon('<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>')}</span><strong>Кастом</strong>`;custom.addEventListener('click',()=>{mode='custom';show('custom',{source:custom});});stage.append(custom);
+  } else if(screen==='custom') {
+   for(const [id,label,detail] of [['ultra','Ультра пуля','15с + 0'],['daily','Дневная','24 часа'],['bughouse','Шведские шахматы','30 минут'],['four','4 игрока','Каждый за себя']]){
+    const button=document.createElement('button');button.type='button';button.className='choice-card time-card custom-choice lobby-card';button.dataset.custom=id;
+    const title=document.createElement('strong'),subtitle=document.createElement('small');title.textContent=label;subtitle.textContent=detail;button.append(title,subtitle);
+    button.addEventListener('click',()=>{if(onCustomChoose({id,kind})===false)return;clearTransitions();clear();stopPolling();root.hidden=true;shell.classList.remove('lobby-open');shell.classList.add('custom-open');});stage.append(button);
+   }
   } else {
    for(const control of controls[mode]){
     const button=document.createElement('button');button.type='button';button.className='choice-card time-card lobby-card';button.dataset.control=control;button.innerHTML=`<strong>${control}</strong>`;
@@ -275,7 +281,7 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
  }
  function openBoard(source=null){if(root.hidden)return;clearTransitions();const snapshot=source?snapshotStage(source):null;boardOrigin=snapshot&&snapshot.index>=0?{rect:snapshot.rects[snapshot.index]}:null;clear();stopPolling();root.hidden=true;shell.classList.remove('lobby-open');animateBoardForward(snapshot);onOpenBoard?.();}
  function showControls(selection){if(selection && controls[selection.mode] && ['friendly','rated'].includes(selection.kind)){kind=selection.kind;mode=selection.mode;selectedTime=selection.timeControl;}if(mode)show('controls',{fromBoard:true});else show('kinds',{fromBoard:true});}
- back.addEventListener('click',()=>show(screen==='controls'?'modes':'kinds',{backwards:true}));
+ back.addEventListener('click',()=>show(screen==='controls'||screen==='custom'?'modes':'kinds',{backwards:true}));
  const onResize=()=>clearTransitions();win.addEventListener('resize',onResize);
  show('kinds');
  return {setSiteOnline(value){siteCounter?.set(value);siteOnline?.setAttribute('aria-label', Number.isSafeInteger(value) && value >= 0 ? `Онлайн на сайте: ${value}` : 'Онлайн на сайте: нет соединения');},activate(){active=true;startPolling();return load();},show,showControls,openBoard,setVisible(value){visible=value;if(visible&&!root.hidden){if(screen==='kinds'){void load();startDemos();}startPolling();}else{clearTransitions();clear();stopPolling();}},destroy(){siteCounter?.destroy();disposed=true;root.removeEventListener('pointermove',specular);root.removeEventListener('pointerleave',resetSpecular);win.removeEventListener('resize',onResize);clear();clearTransitions();stopPolling();counters.forEach(x=>x.counter.destroy());}};
