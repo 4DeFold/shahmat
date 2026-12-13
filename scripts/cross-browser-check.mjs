@@ -83,7 +83,7 @@ for(const name of requested){
    await page.locator('#dashboard-home [data-page=rating]').click(); await page.locator('#page-rating:not([hidden])').waitFor(); assert.equal(new URL(page.url()).pathname,'/rating');
    // World hit targets fill the visible gaps; country and tile selection stay local.
    await page.route('**/functions/v1/world-game',async route=>{
-    const request=route.request();if(request.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'}});
+    const request=route.request();if(request.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST, OPTIONS'}});
     const body=request.postDataJSON(),moves=body.action==='move'?['e4','e5']:[];
     return route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:JSON.stringify({game:{id:'12345678-1234-1234-1234-123456789abc',moves,version:moves.length?1:0,status:'active'}})});
    });
@@ -129,6 +129,9 @@ for(const name of requested){
    assert.equal(await worldHit.getAttribute('aria-pressed'),'true');
    assert.equal(await page.locator('.world-tile.is-chosen').count(),1);
    await page.locator('.world-game:not([hidden]) .square').first().waitFor();
+   await page.waitForFunction(()=>document.querySelector('.world-game-status')?.textContent==='Ваш ход.');
+   await press(page.locator('.world-game [data-square="e2"]'));await press(page.locator('.world-game [data-square="e4"]'));
+   await page.waitForFunction(()=>document.querySelector('.world-game-moves')?.textContent.includes('e5'));
    await page.locator('.world-back').evaluate(el=>el.click());
    await page.locator('.world-back').evaluate(el=>el.click());
    await page.waitForFunction(original=>document.querySelector('.world-map').getAttribute('viewBox')===original,fullBox);
