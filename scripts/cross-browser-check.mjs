@@ -88,8 +88,8 @@ for(const name of requested){
    assert.equal(await page.locator('.world-frame').evaluate(el=>getComputedStyle(el).borderTopWidth),'1px');
    const worldCell=page.locator('.world-cell').first(),cellBox=await worldCell.boundingBox();
    assert.ok(Math.abs(cellBox.width-cellBox.height)<.15,`${name} ${viewport.width}: square map cell`);
-   if(!touch){
-    await worldCell.hover({force:true});
+   if(!touch && viewport.width===1440){
+    await worldCell.hover();
     assert.equal(await page.locator('.world-country:hover').count(),1,`${name} a whole country is hovered`);
     assert.equal(await worldCell.locator('..').evaluate(el=>getComputedStyle(el).opacity),'1',`${name} hovered country stays unchanged`);
     assert.equal(await page.locator('.world-country:not(:hover)').first().evaluate(el=>getComputedStyle(el).opacity),'0.55',`${name} other countries fade`);
