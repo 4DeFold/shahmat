@@ -25,3 +25,8 @@
 
 .watch-empty p{position:absolute;top:75%;left:50%;transform:translate(-50%,-50%);white-space:nowrap;border-radius:0;margin:0}.watch-empty.fibers-fallback::before{background:repeating-radial-gradient(ellipse at 45% 50%,transparent 0 10px,color-mix(in srgb,var(--accent) 20%,transparent) 11px 12px,transparent 14px 23px)}
 .watch-mini { border:0; }
+/* Keep hover/focus painting inside the game rail; don't create page overflow. */
+#watch-app .game-rail,#watch-app .watch-list { scrollbar-width:none; }
+#watch-app .game-rail::-webkit-scrollbar,#watch-app .watch-list::-webkit-scrollbar { display:none; }
+#watch-app .watch-list button { transform:none!important; box-shadow:none!important; }
+#watch-app[data-mode=bot] .clock-pair { display:none!important; }
