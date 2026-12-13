@@ -167,8 +167,9 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) stopOrbit
 
 function showLevel() {
   const bot=BOT_LEVELS[level];
-  const locked=level!==0;
+  const locked=level===5 || (level>0&&!completedLevels.has(level));
   $('bot-name').textContent=bot.name; $('bot-completed').hidden=!completedLevels.has(level+1);
+  $('bot-locked').textContent=level===5?'🔒 Stockfish пока недоступен':`🔒 Пройдите ${level} уровень для разблокировки`;
   $('bot-locked').hidden=!locked; $('bot-suspended').hidden=suspendedLevel===null;
   $('bot-play').disabled=locked || !sessionReady;
   $('bot-play').setAttribute('aria-label',locked ? `${bot.name}: временно недоступен` : 'Играть с ботом');
@@ -189,7 +190,7 @@ $('bot-prev').addEventListener('click',()=>switchLevel(level-1)); $('bot-next').
 const review=createGameReview({document,frame:$('target-board'),host:$('moves').parentElement,onSelect:showHistory});let reviewKey=null;
 let activityPending=false;
 async function reportBotActivity(){
- if(destroyed||!pageVisible||document.hidden||phase!=='playing'||!userId||!game||game.status!=='active'||activityPending)return;
+ if(destroyed||document.hidden||phase!=='playing'||!userId||!game||game.status!=='active'||activityPending)return;
  activityPending=true;try{await supabase.rpc('social_bot_heartbeat',{p_game:game.id}).abortSignal(AbortSignal.timeout(4000));}catch{}finally{activityPending=false;}
 }
 const activityTimer=setInterval(reportBotActivity,12000);
@@ -254,12 +255,12 @@ function updateResign() { reveal('resign-wrap',!!resignAvailable()); }
 const timer=setInterval(updateResign,1000);
 async function botMove() {
   if(!game || phase!=='playing' || chess.turn()===playerColor() || chess.isGameOver() || thinking) return;
-  if(level!==0) return;
+  if(level>=5) return;
   const current=++generation; thinking=true; status('Бот думает…');
   try {
     if(!engine) engine=createLocalEngine();
     const moves=chess.history({verbose:true}).map(m=>m.from+m.to+(m.promotion||''));
-    const [result]=await Promise.all([engine.search(new Chess().fen(),{ms:1000,moves}),wait(500)]);
+    const [result]=await Promise.all([engine.search(new Chess().fen(),{ms:BOT_LEVELS[level].ms,depth:BOT_LEVELS[level].depth,moves}),wait(500)]);
     const best=result.best, move={from:best.slice(0,2),to:best.slice(2,4),...(best[4]?{promotion:best[4]}:{})};
     if(current!==generation || phase!=='playing') return;
     cancelDrag(); selected=null; if(promotion?.premove) { promotion=null; reveal('promotion',false); } last=chess.move(move); thinking=false; draw(last); history(); if(pageVisible && !document.hidden) sound.play(last);
@@ -347,7 +348,7 @@ async function returnToSelection() {
 }
 $('retry-bot').addEventListener('click',()=>{ reveal('retry-wrap',false); void botMove(); });
 async function launch() {
-  if(phase!=='choose'||!userId||!store||!sessionReady||level!==0||$('bot-play').disabled) return;
+  if(phase!=='choose'||!userId||!store||!sessionReady||level>=5||$('bot-play').disabled) return;
   let id; try { id=randomUUID(); } catch { status('Не удалось начать партию: безопасный генератор случайных чисел недоступен.'); return; }
   sound.prime(); const current=++generation;
   game={id,player_color:Math.random()<.5?'w':'b',level:level+1,moves:[],status:'active',started_at:new Date().toISOString(),updated_at:new Date().toISOString()};

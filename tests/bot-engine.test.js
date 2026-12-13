@@ -10,7 +10,8 @@ class MockWorker {
 }
 test('six ordered skill levels and full Stockfish for the king',async()=>{
   assert.deepEqual(BOT_LEVELS.map(x=>x.piece),['P','N','B','R','Q','K']);
-  assert.deepEqual(BOT_LEVELS.map(x=>x.skill),[0,4,8,12,16,20]);
+  assert.deepEqual(BOT_LEVELS.map(x=>x.skill),[0,2,5,9,12,20]);
+  assert.deepEqual(BOT_LEVELS.map(x=>x.targetElo),[1000,1300,1600,1900,2100,undefined]);
   for(let level=0;level<6;level++) {
     const engine=createStockfish(level,{WorkerClass:MockWorker}); const w=MockWorker.last;
     assert.match(w.url, level===5 ? /single-a496a04/ : /lite-single/);

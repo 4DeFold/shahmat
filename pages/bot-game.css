@@ -100,5 +100,9 @@
 
 .bot-locked,.bot-suspended { margin:8px 0 0; color:var(--muted); font:600 12px/1.35 system-ui,sans-serif; }
 .bot-suspended { font-weight:400; }
+/* Bot games have no ticking clock; suppress shared game-clock UI. */
+#bot-app .clock-card,#bot-app .clock,#bot-app [data-clock],#bot-app .timer { display:none!important; }
+#bot-app .bot-rail { overflow:hidden; }
+#bot-app .bot-moves #move-list { max-height:none; overflow:visible; }
 .bot-play:disabled { cursor:not-allowed; }
 .level-locked .hero-piece { filter:grayscale(1); opacity:.55; }

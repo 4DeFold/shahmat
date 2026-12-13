@@ -165,11 +165,14 @@ test('drag submits a legal move and illegal premove is cancelled on the next pos
     return { game:current };
   }); t.after(() => app.close());
   await app.ui.open(A); await flush();
-  const board = app.$('board'), win = app.dom.window;
+  const board = app.$('board'), win = app.dom.window, animations=[];
+  Object.defineProperty(board,'clientWidth',{value:480});
+  win.HTMLElement.prototype.animate=function(frames,options){animations.push({element:this,frames,options});return {cancel(){},finished:Promise.resolve()};};
   const pointer = (node, type, x, y) => { const ev = new win.MouseEvent(type, { bubbles:true, button:0, clientX:x, clientY:y }); Object.defineProperty(ev, 'pointerId', {value:1}); node.dispatchEvent(ev); };
   app.dom.window.document.elementFromPoint = () => board.querySelector('[data-square=e4]');
   pointer(board.querySelector('[data-square=e2]'), 'pointerdown', 10, 10); pointer(board, 'pointermove', 30, 30); pointer(board, 'pointerup', 30, 30); await flush();
   assert.equal(calls.length, 1); assert.equal(calls[0].to, 'e4');
+  assert.ok(animations.some(({frames,options})=>options.duration===190&&frames.at(-1).translate==='0px 0px'),`dragged piece animates into the released square: ${JSON.stringify(animations.map(({frames,options})=>({frames,options})))}`);
   const click = square => board.querySelector(`[data-square="${square}"]`).click();
   click('e4'); click('e5'); // The opponent may occupy the target square.
   assert.ok(board.querySelector('[data-square=e5]').classList.contains('premove'));

@@ -32,6 +32,7 @@ Deno.serve(async request => {
     // Existing clients also report activity while they poll or play.
     await rpc('online_heartbeat', { p_user:user });
     if (body.action === 'heartbeat') return reply({ ok:true });
+    if (body.action === 'active') return reply({ game: await rpc('online_current', { p_user:user }) });
     // Opening a fresh screen also clears a potentially abandoned queue entry.
     if (body.action === 'current' || body.action === 'cancel') {
       const result = await rpc('online_cancel', { p_user: user });
