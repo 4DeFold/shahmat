@@ -489,8 +489,8 @@ export function createMemberGame({ document, api, opponentName = async () => nul
     if (!d.ghost) { drag = null; return; }
     const target = document.elementFromPoint?.(event.clientX, event.clientY)?.closest('[data-square]')?.dataset.square;
     cancelDrag(); suppressClick = true; setTimeout(() => { suppressClick = false; }, 0);
-    // The dragged piece is already under the pointer; do not animate it from its old square.
-    if (!target || !attempt(d.from, target, false)) { selected = null; renderBoard(); }
+    // Keep the same destination animation as a click move after releasing the drag ghost.
+    if (!target || !attempt(d.from, target)) { selected = null; renderBoard(); }
   }
   board.addEventListener('pointerup', endDrag);
   board.addEventListener('pointercancel', event => { if (drag?.pointer !== event.pointerId) return; cancelDrag(); selected = null; renderBoard(); });
