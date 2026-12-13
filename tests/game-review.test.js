@@ -45,12 +45,12 @@ test('move marks track analyzed plies, current board square and clear between ga
  const review=createGameReview({document:d,frame:d.querySelector('#frame'),host:d.querySelector('#rail'),createEngine});
  review.start({moves,names:{w:{name:'Alice',rating:'(1234 ЯР)'},b:{name:'Bob',rating:'(987 ЯР)'}}});
  await new Promise(resolve=>setTimeout(resolve,180));
- assert.equal(list.querySelectorAll('.review-move-mark').length,2);assert.equal(list.querySelector('[data-history-index="1"] .review-move-mark'),null);
- assert.equal(list.querySelector('[data-history-index="4"] .review-move-mark').dataset.type,'mistake');assert.match(list.querySelector('[data-history-index="4"]').getAttribute('aria-label'),/Ошибка/);
+ assert.equal(list.querySelectorAll('.review-move-mark').length,3);assert.equal(list.querySelector('[data-history-index="1"] .review-move-mark').dataset.type,'best');
+ assert.equal(list.querySelector('[data-history-index="4"] .review-move-mark').dataset.type,'blunder');assert.match(list.querySelector('[data-history-index="4"]').getAttribute('aria-label'),/Зевок/);
  assert.equal(d.querySelector('[data-square=d6] .review-board-mark').dataset.type,'blunder');
  assert.equal(d.querySelector('.review-blunder .review-legend-mark').textContent,d.querySelector('[data-square=d6] .review-board-mark').textContent);
  assert.equal(d.querySelector('.review-person strong').textContent,'Alice');assert.equal(d.querySelector('.review-person .review-rating').textContent,'(1234 ЯР)');
- review.setIndex(1);assert.equal(d.querySelectorAll('.review-board-mark').length,0);
+ review.setIndex(1);assert.equal(d.querySelector('.review-board-mark').dataset.type,'best');
  review.setIndex(5);assert.equal(d.querySelectorAll('.review-board-mark').length,1);
  review.setIndex(0);assert.equal(d.querySelectorAll('.review-board-mark').length,0);
  review.setIndex(5);review.clear();assert.equal(list.querySelectorAll('.review-move-mark').length,0);assert.equal(list.querySelector('[data-history-index="4"]').getAttribute('aria-label'),'Ход 4');assert.equal(d.querySelectorAll('.review-board-mark').length,0);
