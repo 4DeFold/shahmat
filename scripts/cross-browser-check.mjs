@@ -85,8 +85,8 @@ for(const name of requested){
    let worldStarts=0;
    await page.route('**/functions/v1/world-game',async route=>{
     const request=route.request();if(request.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST, OPTIONS'}});
-    const body=request.postDataJSON(),moves=body.action==='move'?['e4','e5']:[];if(body.action==='start')worldStarts++;
-    return route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:JSON.stringify({game:{id:'12345678-1234-1234-1234-123456789abc',moves,version:moves.length?1:0,status:'active'}})});
+    const body=request.postDataJSON(),moves=body.action==='move'?(body.from==='g1'?['e4','e5','Nf3','Nc6']:['e4','e5']):[];if(body.action==='start')worldStarts++;
+    return route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:JSON.stringify({game:{id:'12345678-1234-1234-1234-123456789abc',moves,version:moves.length/2,status:'active'}})});
    });
    await page.goto(`${base}/world`);await page.locator('#page-world').waitFor({state:'visible'});
    assert.equal(await page.locator('.world-cell').count(),1981,`${name} world land cells`);
@@ -144,9 +144,21 @@ for(const name of requested){
    await press(page.locator('.world-game-start'));
    await page.waitForFunction(()=>document.querySelector('.world-game-status')?.textContent==='Ваш ход.');
    assert.equal(worldStarts,1);
-   await press(page.locator('.world-game [data-square="e2"]'));await press(page.locator('.world-game [data-square="e4"]'));
-   await page.waitForFunction(()=>document.querySelector('.world-game-moves')?.textContent.includes('e5'));
-   await press(page.locator('.world-game-back'));
+   if(!touch&&viewport.width===1440){
+    const square=async name=>{const r=await page.locator(`.world-game [data-square="${name}"]`).boundingBox();return {x:r.x+r.width/2,y:r.y+r.height/2}};
+    let a=await square('e2'),b=await square('e4');await page.mouse.move(a.x,a.y);await page.mouse.down({button:'right'});await page.mouse.move(b.x,b.y);await page.mouse.up({button:'right'});assert.equal(await page.locator('.world-game .annotation-item').count(),1,`${name} board arrows`);
+    await page.mouse.move(a.x,a.y);await page.mouse.down();await page.mouse.move(b.x,b.y,{steps:6});await page.mouse.up();
+    assert.equal(await page.locator('.world-game [data-square="e4"] .piece').count(),1,`${name} optimistic drag move`);
+    await press(page.locator('.world-game [data-square="g1"]'));await press(page.locator('.world-game [data-square="f3"]'));assert.ok(await page.locator('.world-game [data-square="f3"]').evaluate(el=>el.classList.contains('premove')),`${name} premove queued`);
+    await page.waitForFunction(()=>document.querySelector('.world-game-moves')?.textContent.includes('c6'));assert.equal(await page.locator('.world-game [data-square="f3"] .piece').count(),1);
+    await press(page.locator('.world-game [data-history="first"]'));assert.equal(await page.locator('.world-game [data-square="e2"] .piece').count(),1);await press(page.locator('.world-game [data-history="last"]'));
+    await page.emulateMedia({reducedMotion:'no-preference'});await press(page.locator('.world-game-back'));await page.waitForTimeout(120);
+    const reverse=await page.evaluate(()=>({visible:!document.querySelector('.world-game').hidden,opacity:+getComputedStyle(document.querySelector('.world-map')).opacity,transform:document.querySelector('.world-game-board-wrap').style.transform}));assert.ok(reverse.visible&&reverse.opacity>0&&reverse.opacity<1&&reverse.transform.includes('scale'),`${name} return animates board and map ${JSON.stringify(reverse)}`);
+    await page.locator('.world-game').waitFor({state:'hidden'});await page.emulateMedia({reducedMotion:'reduce'});
+   }else{
+    await press(page.locator('.world-game [data-square="e2"]'));await press(page.locator('.world-game [data-square="e4"]'));
+    await page.waitForFunction(()=>document.querySelector('.world-game-moves')?.textContent.includes('e5'));await press(page.locator('.world-game-back'));
+   }
    await page.locator('.world-back').evaluate(el=>el.click());
    await page.waitForFunction(original=>document.querySelector('.world-map').getAttribute('viewBox')===original,fullBox);
    assert.equal(await map.getAttribute('viewBox'),fullBox);

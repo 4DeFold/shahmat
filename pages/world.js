@@ -11,7 +11,7 @@ export function createWorldView(root,client=null,{onOpenProfile=()=>{},ownName=(
  const grid=svg('g',{'class':'world-grid'}),gap=.8,countries=new Map();
  const whole=[0,0,data.columns*data.size,data.rows*data.size];
  const profileCard=client?createProfileCard(root,client,onOpenProfile,{manual:true}):null;
- let owners=new Map(),holdTimer=null,gameView=null;
+ let owners=new Map(),holdTimer=null,gameView=null,flight=null;
  let mode='individual',selectedCountry=null,selectedTile=null,frame=null,indicatorFrame=null,destroyed=false,currentBox=whole.slice(),press=null,suppressPointerClick=false;
  map.setAttribute('viewBox',whole.join(' '));
  map.style.setProperty('--map-ratio',`${data.columns} / ${data.rows}`);
@@ -52,26 +52,41 @@ export function createWorldView(root,client=null,{onOpenProfile=()=>{},ownName=(
   const tick=now=>{const t=Math.max(0,Math.min(1,(now-start)/duration)),ease=1-Math.pow(1-t,4);setBox(from.map((v,i)=>v+(to[i]-v)*ease));onProgress(ease);if(t<1&&!destroyed)frame=win.requestAnimationFrame(tick);else frame=null;};
   tick(start);
  }
+ // The board, frame, map and rail share one timeline in both directions.
+ function drawFlight(state,progress){
+  state.progress=progress;const {flightFrame,wrap,rail,tile,from,fr,br,boardX,boardY,originY,source,target}=state;
+  setBox(source.map((v,i)=>v+(target[i]-v)*progress));
+  const remaining=1-progress,sx=1+(from.width/fr.width-1)*remaining,sy=1+(from.height/fr.height-1)*remaining;
+  flightFrame.style.transform=`translate(${(from.left-fr.left)*remaining}px, ${(from.top-fr.top)*remaining}px) scale(${sx}, ${sy})`;
+  flightFrame.style.borderColor=`color-mix(in srgb, var(--foreground) ${remaining*100}%, transparent)`;
+  wrap.style.transformOrigin=`0 ${originY}px`;
+  const actual=flightFrame.getBoundingClientRect(),cell=tile.querySelector('.world-cell').getBoundingClientRect();
+  const x=(cell.left-actual.left)/sx,y=(cell.top-actual.top)/sy,w=cell.width/sx,h=cell.height/sy;
+  wrap.style.transform=`translate(${x-boardX}px, ${y-boardY}px) scale(${w/br.width}, ${h/br.height})`;
+  map.style.opacity=String(remaining);rail.style.clipPath=`inset(0 0 0 ${remaining*100}%)`;rail.style.opacity=String(progress);
+ }
+ function runFlight(state,reverse,done=()=>{}){
+  if(frame!==null)win.cancelAnimationFrame(frame);frame=null;
+  if(!win.requestAnimationFrame||win.matchMedia?.('(prefers-reduced-motion: reduce)').matches){drawFlight(state,reverse?0:1);done();return;}
+  const ease=t=>1-Math.pow(1-t,4),initial=reverse?1-Math.pow(1-state.progress,.25):0,start=win.performance.now();
+  const tick=now=>{const elapsed=(now-start)/900,t=reverse?Math.max(0,initial-elapsed):Math.min(1,elapsed);drawFlight(state,ease(t));if((reverse?t>0:t<1)&&!destroyed)frame=win.requestAnimationFrame(tick);else{frame=null;done();}};tick(start);
+ }
  if(client)gameView=createWorldGame(root,client,{ownName,onChange:refreshTerritory,onEnter(tile,board,from){
-  profileCard?.hide();clearFlight();
+  profileCard?.hide();root.classList.remove('world-enter');clearFlight();
   const flightFrame=root.querySelector('.world-frame'),wrap=root.querySelector('.world-game-board-wrap'),rail=root.querySelector('.world-game-rail'),hit=tile.querySelector('.world-hit');
   const mr=map.getBoundingClientRect(),br=board.getBoundingClientRect(),wr=wrap.getBoundingClientRect(),fr=flightFrame.getBoundingClientRect();
-  if(!mr.width||!br.width||!fr.width||!from.width)return;
+  if(!mr.width||!br.width||!fr.width||!from.width){flight=null;return;}
   const scale=br.width/(data.size-gap),cx=Number(hit.getAttribute('x'))+data.size/2,cy=Number(hit.getAttribute('y'))+data.size/2;
   const target=[cx-(br.left+br.width/2-mr.left)/scale,cy-(br.top+br.height/2-mr.top)/scale,mr.width/scale,mr.height/scale];
-  const boardX=br.left-fr.left,boardY=br.top-fr.top,originY=br.top-wr.top;
-  wrap.style.transformOrigin=`0 ${originY}px`;
-  animateBox(target,ease=>{
-   if(ease>=1){clearFlight();map.style.opacity='0';return;}
-   const remaining=1-ease,sx=1+(from.width/fr.width-1)*remaining,sy=1+(from.height/fr.height-1)*remaining;
-   flightFrame.style.transform=`translate(${(from.left-fr.left)*remaining}px, ${(from.top-fr.top)*remaining}px) scale(${sx}, ${sy})`;
-   flightFrame.style.borderColor=`color-mix(in srgb, var(--foreground) ${remaining*100}%, transparent)`;
-   const actual=flightFrame.getBoundingClientRect(),cell=tile.querySelector('.world-cell').getBoundingClientRect();
-   const x=(cell.left-actual.left)/sx,y=(cell.top-actual.top)/sy,w=cell.width/sx,h=cell.height/sy;
-   wrap.style.transform=`translate(${x-boardX}px, ${y-boardY}px) scale(${w/br.width}, ${h/br.height})`;
-   map.style.opacity=String(remaining);rail.style.clipPath=`inset(0 0 0 ${remaining*100}%)`;rail.style.opacity=String(ease);
-  });
- },onClose(){clearFlight();if(selectedTile){selectedTile.classList.remove('is-chosen');selectedTile.querySelector('.world-hit').setAttribute('aria-pressed','false');selectedTile=null;}if(selectedCountry)animateBox(countryBox(countries.get(selectedCountry)));}});
+  flight={flightFrame,wrap,rail,tile,from,fr,br,boardX:br.left-fr.left,boardY:br.top-fr.top,originY:br.top-wr.top,source:currentBox.slice(),target,progress:0};
+  runFlight(flight,false,()=>{clearFlight();map.style.opacity='0';});
+ },onLeave(finish){
+  if(!flight){finish();return;}
+  runFlight(flight,true,()=>{clearFlight();setBox(flight.source.slice());finish();});
+ },onClose(){
+  clearFlight();if(flight){setBox(flight.source.slice());flight=null;}
+  if(selectedTile){selectedTile.classList.remove('is-chosen');selectedTile.querySelector('.world-hit').setAttribute('aria-pressed','false');selectedTile=null;}
+ }});
  function countryBox(entry){
   const ratio=whole[2]/whole[3],width=Math.min(whole[2],Math.max((entry.maxX-entry.minX)*1.4,(entry.maxY-entry.minY)*ratio*1.4,whole[2]/8));
   const height=width/ratio,cx=(entry.minX+entry.maxX)/2,cy=(entry.minY+entry.maxY)/2;
@@ -92,7 +107,7 @@ export function createWorldView(root,client=null,{onOpenProfile=()=>{},ownName=(
  }
  function resetCountry({focus=false,animate=true}={}){
   if(!selectedCountry)return;
-  gameView?.close();
+  gameView?.close(true);
   const previous=countries.get(selectedCountry);selectedCountry=null;delete root.dataset.worldCountry;map.classList.remove('is-zoomed');back.hidden=true;
   if(selectedTile){selectedTile.classList.remove('is-chosen');selectedTile.querySelector('.world-hit').removeAttribute('aria-pressed');selectedTile=null;}
   for(const entry of countries.values()){entry.group.classList.remove('is-selected');entry.group.setAttribute('tabindex','0');entry.group.setAttribute('role','button');for(const {hit} of entry.tiles){hit.setAttribute('tabindex','-1');hit.removeAttribute('role');hit.removeAttribute('aria-pressed');}}
