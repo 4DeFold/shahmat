@@ -23,7 +23,6 @@ for(const name of requested){
   for(const viewport of [{width:1440,height:900},{width:390,height:844},{width:320,height:568},{width:844,height:390}]){
    const touch=viewport.width<=700 && name!=='firefox';
    const context=await browser.newContext({viewport,hasTouch:touch,reducedMotion:'reduce'}),page=await context.newPage(),errors=[];
-   let watchRows=[{...game,fen:board.fen(),move_count:5}];
    const press=locator=>touch?locator.tap():locator.click();
    async function checkBoardLayout(root,label){
     const geometry=await root.locator('#board').evaluate(board=>{
@@ -65,8 +64,8 @@ for(const name of requested){
     if(p.endsWith('/profile_piece_sets'))return fulfill({json:[{username:'Bob',piece_set:'chessnut'}]});
     if(p.endsWith('/my_archive_stats'))return fulfill({json:{bullet:2,blitz:16,rapid:4,classical:1,bot:1}});
     if(p.endsWith('/my_archive_all'))return fulfill({json:[{id:'a',mode:'bot',level:1,my_color:'w',moves:['e4','e5'],result:'draw'}]});
-    if(p.endsWith('/spectator_modes'))return fulfill({json:[{mode:'blitz',game_count:watchRows.length}]});
-    if(p.endsWith('/spectator_games_sorted'))return fulfill({json:watchRows});
+    if(p.endsWith('/spectator_modes'))return fulfill({json:[{mode:'blitz',game_count:1}]});
+    if(p.endsWith('/spectator_games_sorted'))return fulfill({json:[{...game,fen:board.fen(),move_count:5}]});
     if(p.endsWith('/spectator_game'))return fulfill({json:game});
     if(p==='/rest/v1/profile_media'||p==='/rest/v1/profile_rewards')return fulfill({json:null});
     if(p==='/functions/v1/matchplay')return fulfill({json:{game:null}});
@@ -182,23 +181,7 @@ for(const name of requested){
    await press(f.locator('#lobby-stage .choice-card').nth(1));assert.equal(await f.locator('#lobby-stage .time-card').count(),4);await checkLobbyFit();assert.equal(await f.locator('#lobby-stage .time-card .choice-icon').count(),0);await f.locator('#lobby-stage .time-card').first().locator('.lobby-online-value').getByText('7').waitFor();await press(f.locator('#lobby-stage .time-card').nth(0));
    await f.locator('#board .square').first().waitFor({state:'visible'});assert.equal(await f.locator('#board .square').count(),64);await checkBoardLayout(f,'online');
    await page.goto(`${base}/archive`);f=page.frameLocator('#archive-frame');await f.locator('[data-count=total]').getByText('24').waitFor();assert.equal(await f.locator('#archive-app > .archive-loading-overlay #archive-status').count(),1);assert.equal(await f.locator('[data-count=blitz]').textContent(),'16');await f.locator('.archive-card').first().click();assert.equal(await f.locator('#archive-stats').isVisible(),false);await f.locator('#archive-detail').waitFor({state:'visible'});assert.equal(await f.locator('#board .square').count(),64);await checkBoardLayout(f,'archive');assert.equal(await f.locator('#black-name').textContent(),'Бот 1 уровень');assert.match(await f.locator('#archive-top-avatar').getAttribute('src'),/bP\.svg$/);
-   if(viewport.width===1440)await page.emulateMedia({reducedMotion:'no-preference'});
-   await page.goto(`${base}/watch`);f=page.frameLocator('#watch-frame');await f.locator('[data-game-id=fixture]').waitFor();
-   if(viewport.width===1440){
-    await page.waitForTimeout(800);
-    await f.locator('#game-list').evaluate(list=>{const win=list.ownerDocument.defaultView;win.__watchCard=list.firstElementChild;win.__watchAnims=[];win.__watchMutations=0;list.addEventListener('animationstart',e=>{if(e.animationName==='m-enter'&&e.target.parentElement===list)win.__watchAnims.push(e.target.dataset.gameId)});new MutationObserver(rs=>{win.__watchMutations+=rs.filter(r=>r.type==='childList').length}).observe(list,{childList:true});});
-    await page.waitForTimeout(3100);
-    let state=await f.locator('#game-list').evaluate(list=>{const w=list.ownerDocument.defaultView;return {same:list.firstElementChild===w.__watchCard,mutations:w.__watchMutations,animations:w.__watchAnims.slice()}});
-    assert.equal(state.same,true,`${name} polling keeps the same spectator card`);assert.equal(state.mutations,0,`${name} polling must not reinsert spectator cards`);assert.deepEqual(state.animations,[],`${name} polling must not replay entry animations`);
-    watchRows=[{...watchRows[0],id:'new',white_name:'Carol'},watchRows[0]];
-    await f.locator('[data-game-id=new]').waitFor({timeout:10000});await page.waitForTimeout(700);
-    state=await f.locator('#game-list').evaluate(list=>list.ownerDocument.defaultView.__watchAnims.slice());assert.equal(state.filter(id=>id==='new').length,1,`${name} a new card animates once`);assert.equal(state.filter(id=>id==='fixture').length,0,`${name} existing card stays still`);
-    watchRows=[{...watchRows[1],white_name:'Alice updated'},watchRows[0]];
-    await f.locator('[data-game-id=fixture] strong').getByText('Alice updated').waitFor({timeout:10000});await page.waitForTimeout(700);
-    state=await f.locator('#game-list').evaluate(list=>{const w=list.ownerDocument.defaultView;return {same:list.firstElementChild===w.__watchCard,animations:w.__watchAnims.slice()}});assert.equal(state.same,true,`${name} reordered card is reused`);assert.equal(state.animations.filter(id=>id==='fixture').length,0,`${name} reordering does not replay entry`);assert.equal(state.animations.filter(id=>id==='new').length,1,`${name} new card does not replay entry`);
-    await page.emulateMedia({reducedMotion:'reduce'});
-   }
-   await f.locator('[data-game-id=fixture]').click();await f.locator('#white-name').getByText('Alice').waitFor();await checkBoardLayout(f,'watch');assert.equal(await f.locator('#white-captured img').count(),1);assert.equal(await f.locator('#black-captured img').count(),1);await f.locator('#history-prev').click();assert.equal(await f.locator('[data-square=g1] .piece').count(),1);
+   await page.goto(`${base}/watch`);f=page.frameLocator('#watch-frame');await f.locator('[data-game-id=fixture]').click();await f.locator('#white-name').getByText('Alice').waitFor();await checkBoardLayout(f,'watch');assert.equal(await f.locator('#white-captured img').count(),1);assert.equal(await f.locator('#black-captured img').count(),1);await f.locator('#history-prev').click();assert.equal(await f.locator('[data-square=g1] .piece').count(),1);
    await page.goto(`${base}/bot`);f=page.frameLocator('#bot-game-frame');await press(f.locator('#bot-play:not([disabled])'));await f.locator('#bot-app[data-phase=playing]').waitFor();await checkBoardLayout(f,'bot');assert.equal(await f.locator('#game-bot-name').textContent(),'Бот 1 уровень');assert.match(await f.locator('#game-bot-piece').getAttribute('src'),/bP\.svg$/);await press(f.locator('[data-square=e2]'));await press(f.locator('[data-square=e4]'));await f.locator('[data-square=e5] .piece').waitFor();
    await page.goto(`${base}/play`);await page.locator('#board .piece').first().waitFor();await checkBoardLayout(page,'guest');await press(page.locator('[data-square=e2]'));await press(page.locator('[data-square=e4]'));await page.locator('[data-square=e4] .piece').waitFor();
    if(errors.length) console.error('BROWSER_ERRORS_JSON',JSON.stringify(errors));

@@ -331,8 +331,6 @@ export function confetti({ count = 150, duration = 2600 } = {}) {
 // ── Discovery: one observer wires statuses, counters, boards and lists ────
 const ENTER = '.watch-list > button, .puzzle-replay, .rating-chip.current, .opponent-profile-card button, .profile-detail-row';
 const watched = new WeakSet();
-// A sorted spectator card may move in the list without being a new card.
-const enteredWatchCards = new WeakSet();
 const textObserver = new MutationObserver(records => {
   const seen = new Set();
   for (const record of records) {
@@ -374,10 +372,7 @@ const domObserver = new MutationObserver(records => {
     for (const node of record.addedNodes) {
       if (node.nodeType !== 1) continue;
       wire(node);
-      if (motionOK() && node.matches(ENTER)) {
-        if (node.matches('.watch-list > button')) { if (enteredWatchCards.has(node)) continue; enteredWatchCards.add(node); }
-        const list = batches.get(node.parentElement) || []; list.push(node); batches.set(node.parentElement, list);
-      }
+      if (motionOK() && node.matches(ENTER)) { const list = batches.get(node.parentElement) || []; list.push(node); batches.set(node.parentElement, list); }
     }
     if (record.removedNodes.length) {
       if (magnetEl && !magnetEl.isConnected) release('magnet');
