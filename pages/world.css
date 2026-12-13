@@ -76,3 +76,6 @@
 .world-game-back:focus-visible{outline:2px solid var(--foreground);outline-offset:3px}
 @media(hover:hover){.world-game-back:hover{background:var(--surface)}}
 @media(max-width:700px),(max-height:500px) and (pointer:coarse){.world-in-game .world-frame{inset:68px 0 0}.world-game-back{width:38px;height:38px;margin-bottom:6px}}
+/* A single animation clock drives these elements; palette transitions must not
+   interpolate each transform or opacity again on top of that clock. */
+.landing.palette-active .dashboard #page-world :is(.world-frame,.world-map,.world-game-board-wrap,.world-game-rail){transition:none}
