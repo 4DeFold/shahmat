@@ -134,3 +134,12 @@ test('board opens from the selected time card and returns into that same card',(
   const forwardBoard=forward.frames[0],reverseBoard=reverse.frames.at(-1);assert.equal(reverseBoard.transform,forwardBoard.transform);assert.equal(reverse.options.duration,620);assert.equal(reverse.options.delay,75);
  }finally{lobby.destroy();w.close()}
 });
+
+test('a blocked custom board explains why rather than silently ignoring the click',async()=>{
+ const dom=new JSDOM(html,{url:'https://example.com',pretendToBeVisual:true});const d=dom.window.document;
+ const lobby=createPlayLobby({document:d,client:{rpc:async()=>({data:[]})},onChoose:()=>true,onCustomChoose:()=>'Сначала завершите текущую сетевую партию или поиск.'});
+ try{await lobby.activate();d.querySelector('[data-kind=friendly]').click();d.querySelector('[data-mode=custom]').click();d.querySelector('[data-custom=ultra]').click();
+  assert.equal(d.querySelector('#play-lobby').hidden,false);assert.match(d.querySelector('.lobby-custom-error').textContent,/сетевую партию/);assert.equal(d.querySelector('.lobby-custom-error').hidden,false);
+  d.querySelector('#lobby-back').click();assert.equal(d.querySelector('.lobby-custom-error').hidden,true);
+ }finally{lobby.destroy();dom.window.close();}
+});

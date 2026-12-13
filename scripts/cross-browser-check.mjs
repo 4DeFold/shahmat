@@ -68,7 +68,7 @@ for(const name of requested){
     if(p.endsWith('/spectator_games_sorted'))return fulfill({json:[{...game,fen:board.fen(),move_count:5}]});
     if(p.endsWith('/spectator_game'))return fulfill({json:game});
     if(p==='/rest/v1/profile_media'||p==='/rest/v1/profile_rewards')return fulfill({json:null});
-    if(p==='/functions/v1/matchplay')return fulfill({json:{game:null}});
+    if(p==='/functions/v1/matchplay'){const body=route.request().postDataJSON();if(body?.action==='current')return fulfill({status:503,json:{error:'offline'}});return fulfill({json:{game:null}});}
     if(method!=='GET' && p==='/rest/v1/bot_games')return fulfill({status:201,json:null});
     return fulfill({json:[]});
    });
@@ -227,6 +227,15 @@ for(const name of requested){
     for(const color of ['Красные','Синие','Жёлтые']){await press(f.locator('.custom-actions summary'));await press(f.locator('.custom-resign').filter({hasText:color}));}
     assert.match(await f.locator('.custom-status').textContent(),/Зелёные.*победа по очкам/);
     await press(f.locator('.custom-rail .lobby-change'));await press(f.locator('#lobby-back'));
+   } else {
+    await press(f.locator('[data-mode=custom]'));
+    for(const [id,board,count] of [['ultra','.custom-board',1],['daily','.custom-board',1],['bughouse','.custom-board',2],['four','.custom-quad',1]]){
+     await press(f.locator(`[data-custom=${id}]`));await f.locator('.custom-game:not([hidden])').waitFor({state:'visible'});
+     assert.equal(await f.locator(board).count(),count,`${name} ${viewport.width} ${id} opens without matchmaking`);
+     for(const node of await f.locator(board).all()){const box=await node.boundingBox();assert.ok(box?.width>0&&box?.height>0,`${name} ${viewport.width} ${id} visible board`);}
+     await press(f.locator('.custom-rail .lobby-change'));
+    }
+    await press(f.locator('#lobby-back'));
    }
    await press(f.locator('#lobby-stage .choice-card').nth(1));assert.equal(await f.locator('#lobby-stage .time-card').count(),4);await checkLobbyFit();assert.equal(await f.locator('#lobby-stage .time-card .choice-icon').count(),0);await f.locator('#lobby-stage .time-card').first().locator('.lobby-online-value').getByText('7').waitFor();await press(f.locator('#lobby-stage .time-card').nth(0));
    await f.locator('#board .square').first().waitFor({state:'visible'});assert.equal(await f.locator('#board .square').count(),64);await checkBoardLayout(f,'online');

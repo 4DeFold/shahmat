@@ -45,6 +45,7 @@ export function createOnlineCount(element, win) {
 export function createPlayLobby({document,client,onChoose,onOpenBoard,onCustomChoose=()=>{}}) {
  const win=document.defaultView, root=document.getElementById('play-lobby'), shell=document.getElementById('member-game');
  const stage=document.getElementById('lobby-stage'), back=document.getElementById('lobby-back'), siteOnline=document.getElementById('lobby-site-online');
+ const customError=document.createElement('p');customError.className='lobby-custom-error';customError.hidden=true;customError.setAttribute('role','alert');back.before(customError);
  const siteCounter=siteOnline ? createOnlineCount(siteOnline.querySelector('#lobby-site-online-value'),win) : null;
  let screen='kinds',kind='rated',mode=null, selectedTime=null, timers=[], demoGames=[], fetching=null, visible=true, disposed=false, active=false;
  let counts=null, counters=[], pollTimer=null, pollInFlight=false, pollGeneration=0;
@@ -245,7 +246,7 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard,onCustomCh
  root.addEventListener('pointermove',specular);root.addEventListener('pointerleave',resetSpecular);
  stage.addEventListener('pointermove',spotlight);back.addEventListener('pointermove',spotlight);
  function show(next, {backwards=false, source=null, fromBoard=false} = {}) {
-  clearTransitions();const wasHidden=back.hidden, showBack=next!=='kinds';
+  clearTransitions();customError.hidden=true;customError.textContent='';const wasHidden=back.hidden, showBack=next!=='kinds';
   const previousBoard=fromBoard?snapshotBoard():null;
   const snapshot=previousBoard?null:snapshotStage(source);if(!showBack&&snapshot)animateBack(wasHidden,true);
   clear();counters.forEach(x=>x.counter.destroy());counters=[];screen=next;if(siteOnline)siteOnline.hidden=next!=='kinds';shell.classList.add('lobby-open');root.hidden=false;back.hidden=!showBack;
@@ -268,7 +269,7 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard,onCustomCh
    for(const [id,label,detail] of [['ultra','Ультра пуля','15с + 0'],['daily','Дневная','24 часа'],['bughouse','Шведские шахматы','30 минут'],['four','4 игрока','Каждый за себя']]){
     const button=document.createElement('button');button.type='button';button.className='choice-card time-card custom-choice lobby-card';button.dataset.custom=id;
     const title=document.createElement('strong'),subtitle=document.createElement('small');title.textContent=label;subtitle.textContent=detail;button.append(title,subtitle);
-    button.addEventListener('click',()=>{if(onCustomChoose({id,kind})===false)return;clearTransitions();clear();stopPolling();root.hidden=true;shell.classList.remove('lobby-open');shell.classList.add('custom-open');});stage.append(button);
+    button.addEventListener('click',()=>{const result=onCustomChoose({id,kind});if(result===false||typeof result==='string'){customError.textContent=typeof result==='string'?result:'Не удалось открыть доску. Попробуйте ещё раз.';customError.hidden=false;return;}customError.hidden=true;clearTransitions();clear();stopPolling();root.hidden=true;shell.classList.remove('lobby-open');shell.classList.add('custom-open');});stage.append(button);
    }
   } else {
    for(const control of controls[mode]){
@@ -284,5 +285,5 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard,onCustomCh
  back.addEventListener('click',()=>show(screen==='controls'||screen==='custom'?'modes':'kinds',{backwards:true}));
  const onResize=()=>clearTransitions();win.addEventListener('resize',onResize);
  show('kinds');
- return {setSiteOnline(value){siteCounter?.set(value);siteOnline?.setAttribute('aria-label', Number.isSafeInteger(value) && value >= 0 ? `Онлайн на сайте: ${value}` : 'Онлайн на сайте: нет соединения');},activate(){active=true;startPolling();return load();},show,showControls,openBoard,setVisible(value){visible=value;if(visible&&!root.hidden){if(screen==='kinds'){void load();startDemos();}startPolling();}else{clearTransitions();clear();stopPolling();}},destroy(){siteCounter?.destroy();disposed=true;root.removeEventListener('pointermove',specular);root.removeEventListener('pointerleave',resetSpecular);win.removeEventListener('resize',onResize);clear();clearTransitions();stopPolling();counters.forEach(x=>x.counter.destroy());}};
+ return {setSiteOnline(value){siteCounter?.set(value);siteOnline?.setAttribute('aria-label', Number.isSafeInteger(value) && value >= 0 ? `Онлайн на сайте: ${value}` : 'Онлайн на сайте: нет соединения');},activate(){active=true;startPolling();return load();},show,showControls,openBoard,setVisible(value){visible=value;if(visible&&!root.hidden){if(screen==='kinds'){void load();startDemos();}startPolling();}else{clearTransitions();clear();stopPolling();}},destroy(){customError.remove();siteCounter?.destroy();disposed=true;root.removeEventListener('pointermove',specular);root.removeEventListener('pointerleave',resetSpecular);win.removeEventListener('resize',onResize);clear();clearTransitions();stopPolling();counters.forEach(x=>x.counter.destroy());}};
 }

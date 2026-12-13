@@ -84,3 +84,10 @@ test('on bughouse the other board continues during promotion selection',()=>{
   assert.ok(x.root.querySelector('.custom-promotion'));click(x.root,'.custom-promotion button[aria-label="Ферзь"]');assert.equal(x.root.querySelectorAll('.custom-board')[0].querySelector('[data-square=a8] .piece').dataset.boardType,'Q');
  }finally{x.cleanup();}
 });
+
+test('a damaged saved game falls back to an open fresh board',()=>{
+ const x=setup();try{
+  x.game.open('four');x.game.close();const key='shahmat.custom.local.v1.four',saved=JSON.parse(x.w.localStorage.getItem(key));saved.quad.scores=null;x.w.localStorage.setItem(key,JSON.stringify(saved));
+  x.game.open('four');assert.equal(x.root.querySelector('.custom-game').hidden,false);assert.equal(x.root.querySelectorAll('.custom-quad .square').length,160);assert.match(status(x),/Готово/);
+ }finally{x.cleanup();}
+});

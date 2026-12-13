@@ -61,8 +61,17 @@ export function createCustomGame(document,{onBack}={}){
   if(id==='four'){game=createGame(quadProfile);clocks=Object.fromEntries(['red','blue','yellow','green'].map(c=>[c,1800000]));}
   else if(id==='bughouse'){game=new LocalBughouse();clocks=[{w:1800000,b:1800000},{w:1800000,b:1800000}];}
   else {game=new Chess();const ms=id==='ultra'?15000:86400000;clocks={w:ms,b:ms};}
-  if(resume&&restore(id)&&started&&!finished)tick();
-  root.hidden=false;render();if(timer)win.clearInterval(timer);timer=win.setInterval(tick,200);
+  const restored=resume&&restore(id);
+  try{
+   if(restored&&started&&!finished)tick();
+   root.hidden=false;render();
+  }catch(error){
+   // A stale or damaged browser save must never make the mode impossible to open.
+   root.hidden=true;root.replaceChildren();
+   if(restored){try{win.localStorage.removeItem(storageKey(id));}catch{}return begin(id,false);}
+   throw error;
+  }
+  if(timer)win.clearInterval(timer);timer=win.setInterval(tick,200);
  }
  function finishPosition(){
   if(mode==='bughouse'&&game.result)finished=game.result.winner===null?`Ничья · ${game.result.reason}`:`Команда ${game.result.winner+1} · победа · ${game.result.reason}`;
