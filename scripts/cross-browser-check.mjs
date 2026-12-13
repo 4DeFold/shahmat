@@ -122,21 +122,31 @@ for(const name of requested){
    await page.waitForFunction(original=>document.querySelector('.world-map').getAttribute('viewBox')!==original,fullBox);
    assert.notEqual(await map.getAttribute('viewBox'),fullBox,`${name} country zoom`);
    assert.equal(await page.locator('.world-country:not(.is-selected)').first().evaluate(el=>getComputedStyle(el).opacity),'0.27');
+   assert.equal(await page.locator('.world-country:not(.is-selected) .world-hit').first().evaluate(el=>getComputedStyle(el).pointerEvents),'all',`${name} neighboring countries remain clickable`);
    if(!touch && viewport.width===1440){
     await worldHit.hover();
     assert.equal(await country.locator('.world-tile:not(:hover)').first().evaluate(el=>getComputedStyle(el).opacity),'0.55',`${name} other tiles fade`);
+    await page.emulateMedia({reducedMotion:'no-preference'});
     await worldHit.click();
+    await page.waitForTimeout(120);
+    const flight=await page.evaluate(()=>{const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}};return {cell:rect(document.querySelector('.world-tile.is-chosen .world-cell')),board:rect(document.querySelector('.world-game .board')),opacity:+getComputedStyle(document.querySelector('.world-map')).opacity,rail:document.querySelector('.world-game-rail').style.clipPath}});
+    assert.ok(Math.abs(flight.cell.x-flight.board.x)<2&&Math.abs(flight.cell.y-flight.board.y)<2&&Math.abs(flight.cell.width-flight.board.width)<2,`${name} board follows selected map cell ${JSON.stringify(flight)}`);
+    assert.ok(flight.opacity<1&&flight.opacity>0&&flight.rail.includes('inset'),`${name} coordinated map fade and rail reveal`);
+    await page.waitForTimeout(1000);await page.emulateMedia({reducedMotion:'reduce'});
    }else await worldHit.evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
    assert.equal(await worldHit.getAttribute('aria-pressed'),'true');
    assert.equal(await page.locator('.world-tile.is-chosen').count(),1);
    await page.locator('.world-game:not([hidden]) .square').first().waitFor();
+   assert.equal(await map.evaluate(el=>getComputedStyle(el).opacity),'0',`${name} map fades away`);
+   assert.equal(await page.locator('.world-game-back').isVisible(),true);
+   if(viewport.width===1440){const layout=await page.evaluate(()=>{const r=s=>{const x=document.querySelector(s).getBoundingClientRect();return {left:x.left,right:x.right,top:x.top,bottom:x.bottom}};return {sidebar:r('.app-sidebar'),frame:r('.world-frame'),board:r('.world-game .board'),rail:r('.world-game-rail')}});assert.ok(layout.frame.left>=layout.sidebar.right-1&&layout.board.left>=layout.sidebar.right&&layout.board.right<=layout.rail.left+1,`${name} navigation and board fit ${JSON.stringify(layout)}`);}
    assert.equal(worldStarts,0,`${name} no game starts before button`);
    await press(page.locator('.world-game-start'));
    await page.waitForFunction(()=>document.querySelector('.world-game-status')?.textContent==='Ваш ход.');
    assert.equal(worldStarts,1);
    await press(page.locator('.world-game [data-square="e2"]'));await press(page.locator('.world-game [data-square="e4"]'));
    await page.waitForFunction(()=>document.querySelector('.world-game-moves')?.textContent.includes('e5'));
-   await page.locator('.world-back').evaluate(el=>el.click());
+   await press(page.locator('.world-game-back'));
    await page.locator('.world-back').evaluate(el=>el.click());
    await page.waitForFunction(original=>document.querySelector('.world-map').getAttribute('viewBox')===original,fullBox);
    assert.equal(await map.getAttribute('viewBox'),fullBox);

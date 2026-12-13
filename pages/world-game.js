@@ -7,7 +7,7 @@ import {setPublicPiece} from './piece-theme.js';
 export function createWorldGame(root,client,{onClose=()=>{},onChange=()=>{},onEnter=()=>{},ownName=()=>null}={}) {
  const doc=root.ownerDocument,win=doc.defaultView,overlay=root.querySelector('.world-game'),frame=root.querySelector('.world-frame'),board=overlay.querySelector('.board'),status=overlay.querySelector('.world-game-status'),history=overlay.querySelector('.world-game-moves'),promotion=overlay.querySelector('.world-promotion'),start=overlay.querySelector('.world-game-start'),playerAvatar=overlay.querySelector('.world-player-avatar'),botAvatar=overlay.querySelector('.world-bot-avatar'),playerName=overlay.querySelector('.world-player-name');
  const view=createMemberBoard({document:doc,board,reducedMotion:()=>win.matchMedia?.('(prefers-reduced-motion: reduce)').matches});
- let chess=new Chess(),game=null,selected=null,loading=false,sequence=0,active=false,pendingPromotion=null,cellId=null,frameFlight=null,boardFade=null;
+ let chess=new Chess(),game=null,selected=null,loading=false,sequence=0,active=false,pendingPromotion=null,cellId=null;
  function message(text){status.textContent=text;}
  function render(){
   const legal=selected?chess.moves({square:selected,verbose:true}).map(move=>move.to):[];
@@ -29,13 +29,6 @@ export function createWorldGame(root,client,{onClose=()=>{},onChange=()=>{},onEn
   if(error){let details=null;try{details=await error.context?.json()}catch{}throw Error(details?.error||'Не удалось связаться с игрой.');}
   if(!data?.game)throw Error(data?.error||'Не удалось загрузить партию.');return data.game;
  }
- function animateFrame(from){
-  const target=overlay.querySelector('.world-game-board-wrap'),to=frame.getBoundingClientRect();
-  if(!frame.animate||!target.animate||!from.width||!to.width||win.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
-  frameFlight?.cancel();boardFade?.cancel();
-  frameFlight=frame.animate([{transform:`translate(${from.left-to.left}px,${from.top-to.top}px) scale(${from.width/to.width},${from.height/to.height})`,borderColor:'var(--foreground)'},{transform:'none',borderColor:'transparent'}],{duration:900,easing:'cubic-bezier(.22,1,.36,1)'});
-  boardFade=target.animate([{opacity:0},{opacity:0,offset:.25},{opacity:1}],{duration:900,easing:'ease'});
- }
  function loadAvatar(current){
   const name=ownName();playerName.textContent=name||'Вы';setPublicPiece(playerAvatar,'cburnett');playerAvatar.classList.remove('is-custom');
   if(!name||!client.rpc)return;
@@ -43,7 +36,7 @@ export function createWorldGame(root,client,{onClose=()=>{},onChange=()=>{},onEn
  }
  function open(tile,{occupied=false}={}){
   const from=frame.getBoundingClientRect(),current=++sequence;active=true;game=null;cellId=Number(tile.dataset.cellId);chess=new Chess();selected=null;pendingPromotion=null;promotion.hidden=true;loading=false;board.classList.remove('black');botAvatar.src='/pieces/cburnett/bP.svg';render();message(occupied?'Клетка занята.':'');start.hidden=occupied;start.disabled=false;
-  overlay.hidden=false;root.classList.add('world-in-game');loadAvatar(current);onEnter(tile,board);animateFrame(from);
+  overlay.hidden=false;root.classList.add('world-in-game');loadAvatar(current);onEnter(tile,board,from);
  }
  async function begin(){
   if(!active||loading||game)return;const current=sequence;loading=true;start.disabled=true;message('Загрузка…');
@@ -51,7 +44,7 @@ export function createWorldGame(root,client,{onClose=()=>{},onChange=()=>{},onEn
   catch(error){if(active&&current===sequence){message(error.message||'Не удалось начать партию.');start.disabled=false;}}
   finally{if(active&&current===sequence)loading=false;}
  }
- function close(){if(!active)return false;active=false;++sequence;game=null;loading=false;frameFlight?.cancel();boardFade?.cancel();frameFlight=boardFade=null;overlay.hidden=true;root.classList.remove('world-in-game');onClose();return true;}
+ function close(){if(!active)return false;active=false;++sequence;game=null;loading=false;overlay.hidden=true;root.classList.remove('world-in-game');onClose();return true;}
  async function move(from,to,piece='q'){
   let played;try{played=new Chess(chess.fen()).move({from,to,promotion:piece})}catch{return false}
   if(!played)return false;

@@ -39,29 +39,49 @@ export function createWorldView(root,client=null,{onOpenProfile=()=>{},ownName=(
    renderTerritory(map,rows,data);
   }}catch{/* Keep the map usable when offline. */}
  }
- if(client)gameView=createWorldGame(root,client,{ownName,onChange:refreshTerritory,onEnter(tile,board){
-  profileCard?.hide();const hit=tile.querySelector('.world-hit'),mr=map.getBoundingClientRect(),br=board.getBoundingClientRect();
-  if(!mr.width||!br.width)return;
-  const scale=br.width/(data.size-gap),cx=Number(hit.getAttribute('x'))+data.size/2,cy=Number(hit.getAttribute('y'))+data.size/2;
-  animateBox([cx-(br.left+br.width/2-mr.left)/scale,cy-(br.top+br.height/2-mr.top)/scale,mr.width/scale,mr.height/scale]);
- },onClose(){if(selectedTile){selectedTile.classList.remove('is-chosen');selectedTile.querySelector('.world-hit').setAttribute('aria-pressed','false');selectedTile=null;}if(selectedCountry)animateBox(countryBox(countries.get(selectedCountry)));}});
  function setBox(box){currentBox=box;map.setAttribute('viewBox',box.join(' '));}
- function animateBox(to){
+ function clearFlight(){
   if(frame!==null)win.cancelAnimationFrame(frame);frame=null;
-  if(!win.requestAnimationFrame||win.matchMedia?.('(prefers-reduced-motion: reduce)').matches){setBox(to);return;}
-  const from=currentBox.slice(),start=win.performance.now(),duration=900;
-  const tick=now=>{const t=Math.max(0,Math.min(1,(now-start)/duration)),ease=1-Math.pow(1-t,4);setBox(from.map((v,i)=>v+(to[i]-v)*ease));if(t<1&&!destroyed)frame=win.requestAnimationFrame(tick);else frame=null;};
-  frame=win.requestAnimationFrame(tick);
+  const flightFrame=root.querySelector('.world-frame'),wrap=root.querySelector('.world-game-board-wrap'),rail=root.querySelector('.world-game-rail');
+  flightFrame.style.removeProperty('transform');flightFrame.style.removeProperty('border-color');wrap.style.removeProperty('transform');wrap.style.removeProperty('transform-origin');map.style.removeProperty('opacity');rail.style.removeProperty('clip-path');rail.style.removeProperty('opacity');
  }
+ function animateBox(to,onProgress=()=>{}){
+  if(frame!==null)win.cancelAnimationFrame(frame);frame=null;
+  if(!win.requestAnimationFrame||win.matchMedia?.('(prefers-reduced-motion: reduce)').matches){setBox(to);onProgress(1);return;}
+  const from=currentBox.slice(),start=win.performance.now(),duration=900;
+  const tick=now=>{const t=Math.max(0,Math.min(1,(now-start)/duration)),ease=1-Math.pow(1-t,4);setBox(from.map((v,i)=>v+(to[i]-v)*ease));onProgress(ease);if(t<1&&!destroyed)frame=win.requestAnimationFrame(tick);else frame=null;};
+  tick(start);
+ }
+ if(client)gameView=createWorldGame(root,client,{ownName,onChange:refreshTerritory,onEnter(tile,board,from){
+  profileCard?.hide();clearFlight();
+  const flightFrame=root.querySelector('.world-frame'),wrap=root.querySelector('.world-game-board-wrap'),rail=root.querySelector('.world-game-rail'),hit=tile.querySelector('.world-hit');
+  const mr=map.getBoundingClientRect(),br=board.getBoundingClientRect(),wr=wrap.getBoundingClientRect(),fr=flightFrame.getBoundingClientRect();
+  if(!mr.width||!br.width||!fr.width||!from.width)return;
+  const scale=br.width/(data.size-gap),cx=Number(hit.getAttribute('x'))+data.size/2,cy=Number(hit.getAttribute('y'))+data.size/2;
+  const target=[cx-(br.left+br.width/2-mr.left)/scale,cy-(br.top+br.height/2-mr.top)/scale,mr.width/scale,mr.height/scale];
+  const boardX=br.left-fr.left,boardY=br.top-fr.top,originY=br.top-wr.top;
+  wrap.style.transformOrigin=`0 ${originY}px`;
+  animateBox(target,ease=>{
+   if(ease>=1){clearFlight();map.style.opacity='0';return;}
+   const remaining=1-ease,sx=1+(from.width/fr.width-1)*remaining,sy=1+(from.height/fr.height-1)*remaining;
+   flightFrame.style.transform=`translate(${(from.left-fr.left)*remaining}px, ${(from.top-fr.top)*remaining}px) scale(${sx}, ${sy})`;
+   flightFrame.style.borderColor=`color-mix(in srgb, var(--foreground) ${remaining*100}%, transparent)`;
+   const actual=flightFrame.getBoundingClientRect(),cell=tile.querySelector('.world-cell').getBoundingClientRect();
+   const x=(cell.left-actual.left)/sx,y=(cell.top-actual.top)/sy,w=cell.width/sx,h=cell.height/sy;
+   wrap.style.transform=`translate(${x-boardX}px, ${y-boardY}px) scale(${w/br.width}, ${h/br.height})`;
+   map.style.opacity=String(remaining);rail.style.clipPath=`inset(0 0 0 ${remaining*100}%)`;rail.style.opacity=String(ease);
+  });
+ },onClose(){clearFlight();if(selectedTile){selectedTile.classList.remove('is-chosen');selectedTile.querySelector('.world-hit').setAttribute('aria-pressed','false');selectedTile=null;}if(selectedCountry)animateBox(countryBox(countries.get(selectedCountry)));}});
  function countryBox(entry){
   const ratio=whole[2]/whole[3],width=Math.min(whole[2],Math.max((entry.maxX-entry.minX)*1.4,(entry.maxY-entry.minY)*ratio*1.4,whole[2]/8));
   const height=width/ratio,cx=(entry.minX+entry.maxX)/2,cy=(entry.minY+entry.maxY)/2;
   return [cx-width/2,cy-height/2,width,height];
  }
  function chooseCountry(country){
-  if(selectedCountry||!countries.has(country))return;
+  if(selectedCountry===country||!countries.has(country))return;
+  profileCard?.hide();if(selectedTile){selectedTile.classList.remove('is-chosen');selectedTile.querySelector('.world-hit').removeAttribute('aria-pressed');selectedTile=null;}
   selectedCountry=country;root.dataset.worldCountry=country;map.classList.add('is-zoomed');back.hidden=false;
-  for(const [key,entry] of countries){const active=key===country;entry.group.classList.toggle('is-selected',active);entry.group.setAttribute('tabindex','-1');entry.group.removeAttribute('role');for(const {hit} of entry.tiles){hit.setAttribute('tabindex',active?'0':'-1');if(active)hit.setAttribute('role','button');}}
+  for(const [key,entry] of countries){const active=key===country;entry.group.classList.toggle('is-selected',active);entry.group.setAttribute('tabindex',active?'-1':'0');if(active)entry.group.removeAttribute('role');else entry.group.setAttribute('role','button');for(const {hit} of entry.tiles){hit.setAttribute('tabindex',active?'0':'-1');if(active)hit.setAttribute('role','button');else hit.removeAttribute('role');}}
   animateBox(countryBox(countries.get(country)));
  }
  function chooseTile(tile){
@@ -85,7 +105,7 @@ export function createWorldView(root,client=null,{onOpenProfile=()=>{},ownName=(
  }
  function scheduleIndicator(){if(!win.requestAnimationFrame){positionIndicator();return;}if(indicatorFrame!==null)win.cancelAnimationFrame(indicatorFrame);indicatorFrame=win.requestAnimationFrame(()=>{indicatorFrame=null;if(!destroyed)positionIndicator();});}
  function selectHit(hit){
-  const group=hit.closest('.world-country');if(!selectedCountry)chooseCountry(group.dataset.country);else chooseTile(hit.closest('.world-tile'));
+  const group=hit.closest('.world-country');if(selectedCountry!==group.dataset.country)chooseCountry(group.dataset.country);else chooseTile(hit.closest('.world-tile'));
  }
  // A physical trackpad click can move a few pixels while it is held down.
  // Retain its original cell until release instead of relying on the browser's
@@ -114,7 +134,7 @@ export function createWorldView(root,client=null,{onOpenProfile=()=>{},ownName=(
   if(suppressPointerClick&&event.detail!==0){event.preventDefault();return;}
   const button=event.target.closest('button[data-world-mode]');
   if(button){if(button.dataset.worldMode===mode)return;gameView?.close();mode=button.dataset.worldMode;root.dataset.worldMode=mode;for(const item of modes)item.setAttribute('aria-pressed',String(item===button));scheduleIndicator();return;}
-  if(event.target.closest('.world-back')){if(!gameView?.close())resetCountry({focus:true});return;}
+  if(event.target.closest('.world-back, .world-game-back')){if(!gameView?.close())resetCountry({focus:true});return;}
   const hit=event.target.closest('.world-hit');if(!hit||!map.contains(hit))return;
   selectHit(hit);
  }
@@ -123,6 +143,7 @@ export function createWorldView(root,client=null,{onOpenProfile=()=>{},ownName=(
   if(event.key!=='Enter'&&event.key!==' ')return;
   const target=event.target,group=target.closest?.('.world-country');if(!group||!map.contains(group))return;
   if(!selectedCountry&&target===group){event.preventDefault();chooseCountry(group.dataset.country);countries.get(selectedCountry)?.tiles[0]?.hit.focus({preventScroll:true});}
+  else if(selectedCountry&&target===group){event.preventDefault();chooseCountry(group.dataset.country);countries.get(selectedCountry)?.tiles[0]?.hit.focus({preventScroll:true});}
   else if(selectedCountry&&target.classList.contains('world-hit')){event.preventDefault();chooseTile(target.closest('.world-tile'));}
  }
  map.addEventListener('pointerdown',onPointerDown);map.addEventListener('pointerup',onPointerUp);map.addEventListener('pointermove',onPointerMove);map.addEventListener('pointerover',onPointerOver);map.addEventListener('pointerout',onPointerOut);map.addEventListener('focusin',onFocus);map.addEventListener('pointercancel',onPointerCancel);root.addEventListener('click',onClick);root.addEventListener('keydown',onKey);win.addEventListener('resize',scheduleIndicator);
