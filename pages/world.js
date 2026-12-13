@@ -14,7 +14,7 @@ export function createWorldView(root) {
   cell.style.setProperty('--wave',`${Math.round((column+row)*6)}ms`);grid.append(cell);
  }
  map.append(grid,svg('path',{'class':'world-country-borders','d':data.borders,'aria-hidden':'true'}));
- function onMode(event){const button=event.target.closest('[data-world-mode]');if(!button||button.dataset.worldMode===mode)return;mode=button.dataset.worldMode;root.dataset.worldMode=mode;for(const item of modes)item.setAttribute('aria-pressed',String(item===button));root.classList.remove('world-switch');void root.offsetWidth;root.classList.add('world-switch');}
+ function onMode(event){const button=event.target.closest('button[data-world-mode]');if(!button||button.dataset.worldMode===mode)return;mode=button.dataset.worldMode;root.dataset.worldMode=mode;for(const item of modes)item.setAttribute('aria-pressed',String(item===button));root.classList.remove('world-switch');void root.offsetWidth;root.classList.add('world-switch');}
  root.addEventListener('click',onMode);
  return {show(){root.classList.remove('world-enter','world-switch');void root.offsetWidth;root.classList.add('world-enter');},hide(){root.classList.remove('world-enter','world-switch');},destroy(){root.removeEventListener('click',onMode);}};
 }

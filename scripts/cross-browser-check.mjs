@@ -90,8 +90,8 @@ for(const name of requested){
    assert.ok(Math.abs(cellBox.width-cellBox.height)<.15,`${name} ${viewport.width}: square map cell`);
    await worldCell.evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
    assert.equal(await page.locator('.world-cell.is-selected').count(),0);
-   await press(page.locator('[data-world-mode=clans]'));
-   assert.equal(await page.locator('[data-world-mode=clans]').getAttribute('aria-pressed'),'true');
+   await press(page.locator('button[data-world-mode=clans]'));
+   assert.equal(await page.locator('button[data-world-mode=clans]').getAttribute('aria-pressed'),'true');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${name} world horizontal overflow`);
    for(const route of ['rating','profile','settings','help']){
     await page.goto(`${base}/${route}`);await page.locator(`#page-${route}`).waitFor({state:'visible'});
