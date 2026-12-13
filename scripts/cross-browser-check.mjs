@@ -215,13 +215,17 @@ for(const name of requested){
     assert.match(await f.locator('.custom-local').textContent(),/без рейтинга/);await press(f.locator('.custom-rail .new-game'));
     await press(f.locator('.custom-board [data-square=e2]'));await press(f.locator('.custom-board [data-square=e4]'));
     assert.equal(await f.locator('.custom-board [data-square=e4] .piece').count(),1);await press(f.locator('.custom-rail .lobby-change'));
-    await press(f.locator('[data-custom=daily]'));assert.equal(await f.locator('.custom-clock strong').first().textContent(),'24:00:00');await press(f.locator('.custom-rail .lobby-change'));
+    await press(f.locator('[data-custom=daily]'));assert.equal(await f.locator('.custom-clock strong').first().textContent(),'24:00:00');await press(f.locator('.custom-rail .new-game'));
+    for(const [from,to] of [['f2','f3'],['e7','e5'],['g2','g4'],['d8','h4']]){await press(f.locator(`.custom-board [data-square=${from}]`));await press(f.locator(`.custom-board [data-square=${to}]`));}
+    assert.match(await f.locator('.custom-status').textContent(),/Чёрные.*мат/);await press(f.locator('.custom-rail .lobby-change'));
     await press(f.locator('[data-custom=bughouse]'));assert.equal(await f.locator('.custom-board').count(),2);await press(f.locator('.custom-rail .new-game'));
     const first=f.locator('.custom-board').nth(0),second=f.locator('.custom-board').nth(1);
     for(const [board,from,to] of [[first,'e2','e4'],[first,'d7','d5'],[first,'e4','d5'],[second,'e2','e4']]){await press(board.locator(`[data-square=${from}]`));await press(board.locator(`[data-square=${to}]`));}
     const pocket=f.locator('.custom-board-box').nth(1).locator('.custom-pocket-piece');assert.equal(await pocket.count(),1);await press(pocket);await press(second.locator('[data-square=e6]'));assert.equal(await second.locator('[data-square=e6] .piece').count(),1);
     await press(f.locator('.custom-rail .lobby-change'));await press(f.locator('[data-custom=four]'));assert.equal(await f.locator('.custom-quad .square').count(),160);await press(f.locator('.custom-rail .new-game'));
     await press(f.locator('.custom-quad [data-coord=\"12,3\"]'));await press(f.locator('.custom-quad [data-coord=\"10,3\"]'));assert.match(await f.locator('.custom-status').textContent(),/Синие/);
+    for(const color of ['Красные','Синие','Жёлтые']){await press(f.locator('.custom-actions summary'));await press(f.locator('.custom-resign').filter({hasText:color}));}
+    assert.match(await f.locator('.custom-status').textContent(),/Зелёные.*победа по очкам/);
     await press(f.locator('.custom-rail .lobby-change'));await press(f.locator('#lobby-back'));
    }
    await press(f.locator('#lobby-stage .choice-card').nth(1));assert.equal(await f.locator('#lobby-stage .time-card').count(),4);await checkLobbyFit();assert.equal(await f.locator('#lobby-stage .time-card .choice-icon').count(),0);await f.locator('#lobby-stage .time-card').first().locator('.lobby-online-value').getByText('7').waitFor();await press(f.locator('#lobby-stage .time-card').nth(0));

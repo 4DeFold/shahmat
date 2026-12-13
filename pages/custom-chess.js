@@ -32,7 +32,7 @@ export class LocalBughouse {
    promoted.delete(capturedSquare);this.pockets[1-index][other(color)].push(type);
   }
   const wasPromoted=promoted.delete(played.from);if(wasPromoted||played.promotion)promoted.add(played.to);
-  this.history.push({board:index,text:played.san,color});this._finish(index);return true;
+  this._finish(index);const text=!this.result&&played.san.endsWith('#')?played.san.slice(0,-1)+'+':played.san;this.history.push({board:index,text,color});return true;
  }
  drop(index,type,square){
   if(!this.legalDrops(index,type).includes(square))return false;
@@ -40,6 +40,6 @@ export class LocalBughouse {
   game.put({type,color},square);pocket.splice(pocket.indexOf(type),1);
   // Dropping is a move: preserve castling rights, clear en passant and switch turn.
   const fen=game.fen().split(' ');fen[1]=other(color);fen[3]='-';fen[4]='0';if(color==='b')fen[5]=String(Number(fen[5])+1);
-  this.boards[index]=new Chess(fen.join(' '));this.history.push({board:index,text:`${type.toUpperCase()}@${square}`,color});this._finish(index);return true;
+  this.boards[index]=new Chess(fen.join(' '));this._finish(index);const suffix=this.result?.reason==='Мат'?'#':this.boards[index].isCheck()?'+':'';this.history.push({board:index,text:`${type.toUpperCase()}@${square}${suffix}`,color});return true;
  }
 }
