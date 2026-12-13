@@ -146,7 +146,17 @@ for(const name of requested){
    assert.equal(await page.locator('.world-game-back').isVisible(),true);
    assert.equal(await page.locator('.world-game-board-wrap').evaluate(el=>getComputedStyle(el).opacity),'1',`${name} board remains visible after entry`);
    assert.equal(await page.locator('.world-header').evaluate(el=>getComputedStyle(el).opacity),'0',`${name} world heading hidden during a game`);
-   if(viewport.width===1440){const layout=await page.evaluate(()=>{const r=s=>{const x=document.querySelector(s).getBoundingClientRect();return {left:x.left,right:x.right,top:x.top,bottom:x.bottom}};return {sidebar:r('.app-sidebar'),frame:r('.world-frame'),board:r('.world-game .board'),rail:r('.world-game-rail')}});assert.ok(layout.frame.left>=layout.sidebar.right-1&&layout.board.left>=layout.sidebar.right&&layout.board.right<=layout.rail.left+1,`${name} navigation and board fit ${JSON.stringify(layout)}`);}
+   // Check ordinary motion too: a filled page-entrance transform can turn the
+   // fixed frame into a child of the padded page and clip it at the viewport.
+   await page.emulateMedia({reducedMotion:'no-preference'});
+   const layout=await page.evaluate(()=>{const r=el=>{const x=el.getBoundingClientRect();return {left:x.left,right:x.right,top:x.top,bottom:x.bottom,width:x.width,height:x.height}};const q=s=>r(document.querySelector(s));return {sidebar:q('.app-sidebar'),frame:q('.world-frame'),area:q('.world-game-board-area'),board:q('.world-game .board'),rail:q('.world-game-rail'),avatars:[...document.querySelectorAll('.world-game-avatar')].map(r),width:innerWidth,height:innerHeight}});
+   const {frame:worldFrame,board:worldBoard,rail:worldRail,area:worldArea,avatars}=layout;
+   const mobile=viewport.width<=700;
+   assert.ok(Math.abs(worldFrame.left-(mobile?0:layout.sidebar.right))<2&&Math.abs(worldFrame.right-layout.width)<2&&Math.abs(worldFrame.top-(mobile?68:0))<2&&Math.abs(worldFrame.bottom-layout.height)<2,`${name} ${viewport.width} world frame fits viewport ${JSON.stringify(layout)}`);
+   assert.ok(Math.abs(worldBoard.width-worldBoard.height)<1&&worldBoard.left>=worldArea.left-1&&worldBoard.right<=worldArea.right+1&&worldBoard.top>=worldArea.top-1&&worldBoard.bottom<=worldArea.bottom+1,`${name} ${viewport.width} world board fits its area ${JSON.stringify(layout)}`);
+   assert.ok(avatars.every(a=>a.left>=worldFrame.left-1&&a.right<=worldFrame.right+1&&a.top>=worldFrame.top-1&&a.bottom<=worldFrame.bottom+1)&&Math.abs(avatars[0].bottom-worldBoard.top)<1&&Math.abs(avatars[1].top-worldBoard.bottom)<1,`${name} ${viewport.width} avatars are not clipped ${JSON.stringify(layout)}`);
+   assert.ok(mobile?worldBoard.bottom<=worldRail.top+1:worldBoard.right<=worldRail.left+1,`${name} ${viewport.width} board avoids rail ${JSON.stringify(layout)}`);
+   await page.emulateMedia({reducedMotion:'reduce'});
    assert.equal(worldStarts,0,`${name} no game starts before button`);
    await press(page.locator('.world-game-start'));
    await page.waitForFunction(()=>document.querySelector('.world-game-status')?.textContent==='Ваш ход.');
