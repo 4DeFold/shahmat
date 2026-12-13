@@ -44,7 +44,7 @@ export function createWorldView(root,client=null,{onOpenProfile=()=>{},ownName=(
  function clearFlight(){
   if(frame!==null)win.cancelAnimationFrame(frame);frame=null;
   const flightFrame=root.querySelector('.world-frame'),wrap=root.querySelector('.world-game-board-wrap'),rail=root.querySelector('.world-game-rail'),header=root.querySelector('.world-header');
-  flightFrame.style.removeProperty('clip-path');wrap.style.removeProperty('transform');wrap.style.removeProperty('transform-origin');
+  flightFrame.style.removeProperty('clip-path');wrap.style.removeProperty('transform');wrap.style.removeProperty('transform-origin');wrap.style.removeProperty('opacity');
   for(const prop of ['opacity','left','top','width','height','max-height','transform','transform-origin'])map.style.removeProperty(prop);
   header.style.removeProperty('opacity');rail.style.removeProperty('clip-path');rail.style.removeProperty('opacity');
  }
@@ -66,7 +66,7 @@ export function createWorldView(root,client=null,{onOpenProfile=()=>{},ownName=(
   const tx=cellX-sourceMap.left-(sourceCell.left-sourceMap.left)*mapScale;
   const ty=cellY-sourceMap.top-(sourceCell.top-sourceMap.top)*mapScale;
   Object.assign(map.style,{left:`${sourceMap.left-fr.left-flightFrame.clientLeft}px`,top:`${sourceMap.top-fr.top-flightFrame.clientTop}px`,width:`${sourceMap.width}px`,height:`${sourceMap.height}px`,maxHeight:'none',transformOrigin:'0 0',transform:`translate(${tx}px, ${ty}px) scale(${mapScale})`,opacity:String(remaining)});
-  wrap.style.transformOrigin=`0 ${br.top-wr.top}px`;
+  wrap.style.opacity=String(progress);wrap.style.transformOrigin=`0 ${br.top-wr.top}px`;
   wrap.style.transform=`translate(${cellX-br.left}px, ${cellY-br.top}px) scale(${size/br.width})`;
   const top=(from.top-fr.top)*remaining,right=(fr.right-from.right)*remaining,bottom=(fr.bottom-from.bottom)*remaining,left=(from.left-fr.left)*remaining;
   flightFrame.style.clipPath=`inset(${top}px ${right}px ${bottom}px ${left}px)`;
