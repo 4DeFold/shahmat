@@ -69,7 +69,9 @@ export function createWorldView(root,client=null,{onOpenProfile=()=>{},ownName=(
  function runFlight(state,reverse,done=()=>{}){
   if(frame!==null)win.cancelAnimationFrame(frame);frame=null;
   if(!win.requestAnimationFrame||win.matchMedia?.('(prefers-reduced-motion: reduce)').matches){drawFlight(state,reverse?0:1);done();return;}
-  const ease=t=>1-Math.pow(1-t,4),initial=reverse?1-Math.pow(1-state.progress,.25):0,start=win.performance.now();
+  const ease=t=>t*t*(3-2*t);let low=0,high=1;
+  if(reverse)for(let i=0;i<24;i++){const mid=(low+high)/2;if(ease(mid)<state.progress)low=mid;else high=mid;}
+  const initial=reverse?(low+high)/2:0,start=win.performance.now();
   const tick=now=>{const elapsed=(now-start)/900,t=reverse?Math.max(0,initial-elapsed):Math.min(1,elapsed);drawFlight(state,ease(t));if((reverse?t>0:t<1)&&!destroyed)frame=win.requestAnimationFrame(tick);else{frame=null;done();}};tick(start);
  }
  if(client)gameView=createWorldGame(root,client,{ownName,onChange:refreshTerritory,onEnter(tile,board,from){
