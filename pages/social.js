@@ -2,7 +2,7 @@ import {Chess} from 'chess.js';
 import {createClanAvatar,hydrateClanAvatars,invalidateClanAvatar} from './clan-avatar.js';
 import {pieceSrc,pieceSrcFor,pieceNames,validPieceSet,setPublicPiece} from './piece-theme.js';
 import {profileAvatarColor,paletteNames,isProfileImage} from './profile-theme.js';
-export function createSocialView(root, client, {onOpenProfile=()=>{},onChallenge=()=>{},ownName=()=>null}={}) {
+export function createSocialView(root, client, {onOpenProfile=()=>{},onChallenge=()=>{},onOpenGame=()=>{},ownName=()=>null}={}) {
  const doc=root.ownerDocument, win=doc.defaultView, $=selector=>root.querySelector(selector);
  const status=$('.social-status'), dialog=$('#social-dialog'), content=$('#social-dialog-content');
  let data=null, detail=null, ownDetail=null, directory=false, ownSequence=0, page='clans', visible=false, destroyed=false, sequence=0, detailSequence=0, lifecycle=0;
@@ -17,7 +17,7 @@ export function createSocialView(root, client, {onOpenProfile=()=>{},onChallenge
  function byActivity(a,b){return Number(!!b.online)-Number(!!a.online)||(Date.parse(b.last_seen)||0)-(Date.parse(a.last_seen)||0)||a.username.localeCompare(b.username,'ru');}
  function presence(p){if(p.online)return 'В сети';if(!p.last_seen)return 'Давно не в сети';const ms=Math.max(0,Date.now()-Date.parse(p.last_seen));if(!Number.isFinite(ms))return 'Давно не в сети';const mins=Math.floor(ms/60000);if(mins<1)return 'Был(а) только что';if(mins<60)return `Был(а) ${mins} мин назад`;const hours=Math.floor(mins/60);if(hours<24)return `Был(а) ${hours} ч назад`;return `Был(а) ${Math.floor(hours/24)} дн назад`;}
  function gamePreview(person){const game=person.game;if(!game)return null;let chess;try{if(game.kind==='online')chess=new Chess(game.fen);else if(game.kind==='bot'){chess=new Chess();for(const move of game.moves||[])chess.move(move)}else return null;}catch{return null;}
-  const wrap=node('div','social-game'),grid=node('div','social-mini-board');grid.setAttribute('role','img');grid.setAttribute('aria-label','Текущая позиция партии');
+  const wrap=node('button','social-game'),grid=node('div','social-mini-board');wrap.type='button';wrap.setAttribute('aria-label','Наблюдать за текущей партией');wrap.addEventListener('click',()=>onOpenGame(game));grid.setAttribute('role','img');grid.setAttribute('aria-label','Текущая позиция партии');
   for(let r=8;r>=1;r--)for(let f=0;f<8;f++){const cell=node('span',`social-mini-square ${(r+f)%2?'dark':'light'}`),piece=chess.get('abcdefgh'[f]+r);if(piece){const img=node('img');img.alt='';img.loading='lazy';img.src=pieceSrc(piece.color,piece.type);cell.append(img)}grid.append(cell)}
   const info=node('div','social-game-info'),labels={bullet:'Пуля',blitz:'Блиц',rapid:'Рапид',classical:'Классика',daily:'Ежедневная'};
   info.append(node('strong','',game.kind==='bot'?`Партия с ботом · уровень ${game.level}`:(labels[game.mode]||'Партия')));

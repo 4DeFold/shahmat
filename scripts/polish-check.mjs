@@ -7,7 +7,7 @@ const session={access_token:token,token_type:'bearer',expires_in:3600,expires_at
 try {
  for(const size of [{width:390,height:844},{width:1440,height:900}]) {
   const page=await browser.newPage({viewport:size,reducedMotion:'no-preference'});
-  await page.addInitScript(({s,id})=>{localStorage.setItem('sb-eswyxbyddkajysogtglp-auth-token',JSON.stringify(s));const now=new Date().toISOString();localStorage.setItem(`shahmat.bot-games.v1.${id}`,JSON.stringify({current:{id:'fixture',user_id:id,level:1,moves:['e4','e5'],status:'active',started_at:now,updated_at:now},pending:[]}));window.Worker=class{postMessage(m){if(m==='uci')setTimeout(()=>this.onmessage?.({data:'uciok'}),0);if(m==='isready')setTimeout(()=>this.onmessage?.({data:'readyok'}),0);}terminate(){}};},{s:session,id});
+  await page.addInitScript(({s,id})=>{localStorage.setItem('sb-eswyxbyddkajysogtglp-auth-token',JSON.stringify(s));const now=new Date().toISOString();localStorage.setItem(`shahmat.bot-games.v1.${id}`,JSON.stringify({current:{id:'fixture',user_id:id,level:1,moves:['e4','e5'],status:'active',started_at:now,updated_at:now},pending:[]}));window.Worker=class{postMessage(m){if(m&&typeof m==='object'){setTimeout(()=>this.onmessage?.({data:{line:['e2e4'],cp:0}}),0);return;}if(m==='uci')setTimeout(()=>this.onmessage?.({data:'uciok'}),0);if(m==='isready')setTimeout(()=>this.onmessage?.({data:'readyok'}),0);}terminate(){}};},{s:session,id});
   await page.route('https://eswyxbyddkajysogtglp.supabase.co/**',route=>{
    const p=new URL(route.request().url()).pathname, req=route.request();
    if(p==='/auth/v1/user')return route.fulfill({json:user});

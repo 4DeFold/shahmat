@@ -120,7 +120,7 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
  // Shared-element transitions: the old stage stays beneath the real controls.
  // Geometry is measured before/after the render, so both desktop and stacked
  // mobile cards animate from/to the selected card without blocking input.
- let ghost=null,ghostTimer=null,boardGhost=null,boardGhostTimer=null,backGhost=null,backGhostTimer=null,animations=[];
+ let ghost=null,ghostTimer=null,boardGhost=null,boardGhostTimer=null,backGhost=null,backGhostTimer=null,animations=[],boardOrigin=null;
  function clearTransitions(){
   for(const animation of animations)animation.cancel();animations=[];
   if(ghostTimer!==null)win.clearTimeout(ghostTimer);ghostTimer=null;ghost?.remove();ghost=null;
@@ -191,12 +191,14 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
  }
  function animateBoardBack(snapshot){
   if(!snapshot)return;
-  const cards=[...stage.children],target=cards.find(card=>card.dataset.control===selectedTime) || cards[0];if(!target)return;
-  const ease='cubic-bezier(.22,1,.36,1)';
-  animate(snapshot.element,[{transform:'none',opacity:1,filter:'blur(0px)'},{transform:rectTransform(snapshot.rect,target.getBoundingClientRect()),opacity:0,filter:'blur(10px)'}],{duration:560,easing:ease});
-  cards.forEach(card=>animate(card,card===target?[
-   {opacity:0,transform:'scale(.9)',filter:'blur(10px)',offset:0},{opacity:0,transform:'scale(.94)',filter:'blur(8px)',offset:.38},{opacity:1,transform:'none',filter:'blur(0px)',offset:1}
-  ]:[{opacity:0,transform:'scale(.97)',filter:'blur(8px)'},{opacity:1,transform:'none',filter:'blur(0px)'}],{duration:card===target?650:400,delay:card===target?0:260,easing:ease}));
+  const cards=[...stage.children],target=cards.find(card=>card.dataset.control===selectedTime)||cards[0];if(!target)return;
+  const origin=boardOrigin?.rect||target.getBoundingClientRect(),ease='cubic-bezier(.22,1,.36,1)';
+  // Reverse the exact board and card keyframes used when opening the game.
+  animate(snapshot.element,[{transform:'none',opacity:1,filter:'blur(0px)'},{transform:rectTransform(snapshot.rect,origin),opacity:0,filter:'blur(12px)'}],{duration:620,delay:75,easing:ease});
+  cards.forEach((card,index)=>animate(card,card===target?[
+   {opacity:0,transform:'scale(1.13)',filter:'blur(12px)'},{opacity:1,transform:'none',filter:'blur(0px)'}
+  ]:[{opacity:0,transform:'scale(.96)',filter:'blur(9px)'},{opacity:1,transform:'none',filter:'blur(0px)'}],{duration:card===target?390:300,delay:card===target?0:75+index*18,easing:ease}));
+  boardOrigin=null;
  }
  function animateBoardForward(snapshot){
   if(!snapshot || snapshot.index<0)return;
@@ -271,7 +273,7 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
   }
   updateCounts();startPolling();if(previousBoard)animateBoardBack(previousBoard);else animateStage(snapshot,backwards,next);
  }
- function openBoard(source=null){if(root.hidden)return;clearTransitions();const snapshot=source?snapshotStage(source):null;clear();stopPolling();root.hidden=true;shell.classList.remove('lobby-open');animateBoardForward(snapshot);onOpenBoard?.();}
+ function openBoard(source=null){if(root.hidden)return;clearTransitions();const snapshot=source?snapshotStage(source):null;boardOrigin=snapshot&&snapshot.index>=0?{rect:snapshot.rects[snapshot.index]}:null;clear();stopPolling();root.hidden=true;shell.classList.remove('lobby-open');animateBoardForward(snapshot);onOpenBoard?.();}
  function showControls(selection){if(selection && controls[selection.mode] && ['friendly','rated'].includes(selection.kind)){kind=selection.kind;mode=selection.mode;selectedTime=selection.timeControl;}if(mode)show('controls',{fromBoard:true});else show('kinds',{fromBoard:true});}
  back.addEventListener('click',()=>show(screen==='controls'?'modes':'kinds',{backwards:true}));
  const onResize=()=>clearTransitions();win.addEventListener('resize',onResize);

@@ -33,7 +33,7 @@ try {
  await page.addInitScript(value=>{
   Math.random=()=>.1;
    localStorage.setItem('sb-eswyxbyddkajysogtglp-auth-token',JSON.stringify(value));
-   window.Worker=class { postMessage(msg){ if(msg==='uci')setTimeout(()=>this.onmessage?.({data:'uciok'}),0);if(msg==='isready')setTimeout(()=>this.onmessage?.({data:'readyok'}),0);if(msg.startsWith('go '))setTimeout(()=>this.onmessage?.({data:'bestmove d7d5'}),1800); } terminate(){} };
+   window.Worker=class { postMessage(msg){ if(msg&&typeof msg==='object'){setTimeout(()=>this.onmessage?.({data:{line:['d7d5'],cp:0}}),1800);return;}if(msg==='uci')setTimeout(()=>this.onmessage?.({data:'uciok'}),0);if(msg==='isready')setTimeout(()=>this.onmessage?.({data:'readyok'}),0);if(typeof msg==='string'&&msg.startsWith('go '))setTimeout(()=>this.onmessage?.({data:'bestmove d7d5'}),1800); } terminate(){} };
  },session);
  await page.route('https://eswyxbyddkajysogtglp.supabase.co/**',route=>{
   const path=new URL(route.request().url()).pathname;

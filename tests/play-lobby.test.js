@@ -130,6 +130,7 @@ test('board opens from the selected time card and returns into that same card',(
   lobby.showControls({mode:'blitz',kind:'rated',timeControl:'3+2'});
   assert.equal(d.getElementById('play-lobby').hidden,false);const reverse=records.find(r=>r.el.classList.contains('lobby-board-ghost'));
   assert.match(reverse.frames.at(-1).transform,/translate/);assert.equal(reverse.el.getAttribute('aria-hidden'),'true');
-  const selected=d.querySelector('#lobby-stage [data-control="3+2"]');assert.ok(records.some(r=>r.el===selected&&r.frames.length===3));
+  const selected=d.querySelector('#lobby-stage [data-control="3+2"]'),reverseCard=records.find(r=>r.el===selected);assert.ok(reverseCard);assert.equal(reverseCard.frames[0].transform,'scale(1.13)');assert.equal(reverseCard.frames.at(-1).transform,'none');assert.equal(reverseCard.options.duration,390);
+  const forwardBoard=forward.frames[0],reverseBoard=reverse.frames.at(-1);assert.equal(reverseBoard.transform,forwardBoard.transform);assert.equal(reverse.options.duration,620);assert.equal(reverse.options.delay,75);
  }finally{lobby.destroy();w.close()}
 });
