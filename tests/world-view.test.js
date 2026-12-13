@@ -33,7 +33,7 @@ test('gap hit areas select a country, zoom, select individual cells and return',
  const groups=[...map.querySelectorAll('.world-country')];assert.equal(groups.length,new Set(geography.cells.map(c=>String(c[2]))).size);
  for(const [column,row,country] of geography.cells){const tile=map.querySelector(`[data-cell-id="${row*geography.columns+column}"]`);assert.equal(tile.closest('.world-country').dataset.country,country);}
  const original=map.getAttribute('viewBox'),kazakhstan=root.querySelector('[data-country="398"]'),hit=kazakhstan.querySelector('.world-hit');
- assert.equal(kazakhstan.getAttribute('tabindex'),'0');hit.dispatchEvent(new win.MouseEvent('click',{bubbles:true}));
+ assert.equal(kazakhstan.getAttribute('tabindex'),'0');assert.ok(kazakhstan.hasAttribute('data-no-press'));assert.ok(hit.hasAttribute('data-no-press'));hit.dispatchEvent(new win.MouseEvent('click',{bubbles:true}));
  assert.equal(root.dataset.worldCountry,'398');assert.ok(kazakhstan.classList.contains('is-selected'));assert.ok(map.classList.contains('is-zoomed'));assert.notEqual(map.getAttribute('viewBox'),original);assert.equal(root.querySelector('.world-back').hidden,false);assert.equal(hit.getAttribute('role'),'button');assert.equal(hit.getAttribute('tabindex'),'0');
  hit.dispatchEvent(new win.MouseEvent('click',{bubbles:true}));assert.equal(hit.getAttribute('aria-pressed'),'true');assert.equal(root.querySelectorAll('.world-tile.is-chosen').length,1);
  const next=kazakhstan.querySelectorAll('.world-hit')[1];next.dispatchEvent(new win.MouseEvent('click',{bubbles:true}));assert.equal(hit.getAttribute('aria-pressed'),'false');assert.equal(next.getAttribute('aria-pressed'),'true');assert.equal(root.querySelectorAll('.world-tile.is-chosen').length,1);

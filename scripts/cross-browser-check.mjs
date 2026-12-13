@@ -99,9 +99,16 @@ for(const name of requested){
     await page.mouse.move(gap.x,gap.y);
     assert.equal(await country.evaluate(el=>el.matches(':hover')),true,`${name} country hovered in the gap`);
     // Physical trackpad-style press, with a small movement while held.
-    const point=await worldHit.boundingBox();
+    // The shared press effect must not scale the SVG country (which used
+    // to move the hit target away from a held trackpad click).
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    const point=await worldHit.boundingBox(), countryBefore=await country.boundingBox();
     await page.mouse.move(point.x+point.width/2,point.y+point.height/2);
-    await page.mouse.down();await page.mouse.move(point.x+point.width/2+3,point.y+point.height/2+2);await page.mouse.up();
+    await page.mouse.down();await page.waitForTimeout(180);
+    const countryPressed=await country.boundingBox();
+    assert.ok(Math.abs(countryPressed.x-countryBefore.x)<.1&&Math.abs(countryPressed.width-countryBefore.width)<.1,`${name} country must not wobble while pressed`);
+    await page.mouse.move(point.x+point.width/2+3,point.y+point.height/2+2);await page.mouse.up();
+    await page.emulateMedia({reducedMotion:'reduce'});
    } else {
     await worldHit.evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
    }

@@ -12,7 +12,7 @@ export function createWorldView(root) {
  map.style.setProperty('--map-ratio',`${data.columns} / ${data.rows}`);
  for(const [column,row,country] of data.cells){
   if(!countries.has(country)){
-   const name=data.names?.[country]||country,group=svg('g',{'class':'world-country','data-country':country,role:'button',tabindex:'0','aria-label':name});
+   const name=data.names?.[country]||country,group=svg('g',{'class':'world-country','data-country':country,'data-no-press':'',role:'button',tabindex:'0','aria-label':name});
    countries.set(country,{group,name,tiles:[],minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity});grid.append(group);
   }
   const entry=countries.get(country),x=column*data.size,y=row*data.size,id=row*data.columns+column;
@@ -20,7 +20,7 @@ export function createWorldView(root) {
   const cell=svg('rect',{'class':'world-cell',x:x+gap/2,y:y+gap/2,width:data.size-gap,height:data.size-gap,rx:(data.size-gap)*.06,'aria-hidden':'true'});
   // A transparent full-size hit target bridges the visible gutters without
   // painting over them; adjacent countries still meet at the grid boundary.
-  const hit=svg('rect',{'class':'world-hit',x,y,width:data.size,height:data.size,tabindex:'-1','aria-label':`${entry.name}, ${row+1}, ${column+1}`});
+  const hit=svg('rect',{'class':'world-hit',x,y,width:data.size,height:data.size,'data-no-press':'',tabindex:'-1','aria-label':`${entry.name}, ${row+1}, ${column+1}`});
   cell.style.setProperty('--wave',`${Math.round((column+row)*4)}ms`);tile.append(cell,hit);entry.group.append(tile);entry.tiles.push({tile,hit});
   entry.minX=Math.min(entry.minX,x);entry.maxX=Math.max(entry.maxX,x+data.size);entry.minY=Math.min(entry.minY,y);entry.maxY=Math.max(entry.maxY,y+data.size);
  }
