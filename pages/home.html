@@ -6,7 +6,19 @@
         <div class="home-actions"><a href="/game" data-page="game" class="home-primary">Играть онлайн <span aria-hidden="true">↗</span></a><a href="/bot" data-page="bot" class="home-secondary">Играть с ботом <span aria-hidden="true">→</span></a></div>
         <div id="home-active-games" class="home-active-games" aria-live="polite" hidden></div>
       </div>
-      <a href="/clans" data-page="clans" class="home-poster" aria-label="Кланы"><img src="/images/chess-club.jpg" alt="Постер Chess Club с Магнусом Карлсеном и Хикару Накамурой" loading="lazy"></a>
+      <div class="home-poster" data-poster-banner data-active="0">
+        <img class="home-poster-slide home-poster-slide--club" data-poster-slide src="/images/chess-club.jpg" alt="Постер Chess Club с Магнусом Карлсеном и Хикару Накамурой" loading="lazy">
+        <figure class="home-poster-slide home-poster-slide--meme" data-poster-slide inert aria-hidden="true">
+          <span class="home-poster-meme-panel">
+            <img src="/images/chess-club-meme.png" alt="Мем: «How mfs be feeling after saying youre excused after you said excuse me» — шахматист ухмыляется за доской" width="240" height="264" loading="lazy">
+          </span>
+        </figure>
+        <a class="home-poster-link" data-poster-link href="/clans" data-page="clans" aria-label="Кланы"></a>
+        <div class="home-poster-dots" data-poster-dots role="group" aria-label="Постеры на главной">
+          <button type="button" class="home-poster-dot" data-poster-dot aria-label="Постер Chess Club" aria-current="true"></button>
+          <button type="button" class="home-poster-dot" data-poster-dot aria-label="Мем про «youre excused»" aria-current="false"></button>
+        </div>
+      </div>
     </div>
     <div class="home-links">
       <a class="home-link" href="/rating" data-page="rating"><span class="home-link-icon" aria-hidden="true">♔</span><strong>Рейтинг</strong><span class="home-link-arrow" aria-hidden="true">↗</span></a>
