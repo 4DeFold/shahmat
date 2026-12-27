@@ -1,18 +1,18 @@
 import { defineConfig } from 'vite';
 import { resolve, basename, join } from 'node:path';
-import { createReadStream, readdirSync, mkdirSync, copyFileSync } from 'node:fs';
+import { createReadStream, readFileSync, readdirSync, mkdirSync, copyFileSync } from 'node:fs';
 
-// Match production's clean game URL when running Vite locally or in preview.
-const gameRoute = {
-  name: 'game-route',
-  configureServer(server) { server.middlewares.use(rewriteGame); },
-  configurePreviewServer(server) { server.middlewares.use(rewriteGame); },
+// Serve the production clean URLs (vercel.json `rewrites`) locally too, so a
+// reload on /home, /rating or /game keeps working in dev and preview.
+const rewrites = new Map(JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')).rewrites.map(({ source, destination }) => [source, destination]));
+const cleanRoutes = {
+  name: 'clean-routes',
+  configureServer(server) { server.middlewares.use(rewriteCleanRoutes); },
+  configurePreviewServer(server) { server.middlewares.use(rewriteCleanRoutes); },
 };
-function rewriteGame(req, _res, next) {
-  const path = req.url?.split('?')[0];
-  if (path === '/play') req.url = req.url.replace(path, '/pages/play.html');
-  if (path === '/about') req.url = req.url.replace(path, '/pages/about.html');
-  if (path === '/game') req.url = req.url.replace(path, '/index.html');
+function rewriteCleanRoutes(req, _res, next) {
+  const destination = rewrites.get(req.url?.split('?')[0]);
+  if (destination) req.url = req.url.replace(req.url.split('?')[0], destination);
   next();
 }
 // Only the single-threaded Stockfish builds are shipped. The full network is
@@ -35,7 +35,7 @@ function serveStockfish(req, res, next) {
   createReadStream(join(stockfishDir, file)).pipe(res);
 }
 export default defineConfig({
-  plugins: [gameRoute, stockfishAssets],
+  plugins: [cleanRoutes, stockfishAssets],
   build: { rollupOptions: { input: { main: resolve('index.html'), demo: resolve('pages/play.html'), game: resolve('pages/game.html'), bot: resolve('pages/bot-game.html'), watch: resolve('pages/watch.html'), archive: resolve('pages/archive.html'), puzzles: resolve('pages/puzzles.html'), about: resolve('pages/about.html') } } },
   server: { host: '0.0.0.0', allowedHosts: ['.e2b.app'] },
   preview: { host: '0.0.0.0', allowedHosts: ['.e2b.app'] },
