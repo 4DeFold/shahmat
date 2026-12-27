@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "thresholds": {
+    "amount_mid": 40000,
+    "amount_large": 100000,
+    "night_start_hour": 0,
+    "night_end_hour": 4,
+    "rapid_window_minutes": 75,
+    "incoming_window_hours": 48,
+    "transit_window_minutes": 360,
+    "chain_min_edges": 3,
+    "chain_max_edges": 6,
+    "cycle_max_edges": 6,
+    "max_window_rows": 200,
+    "max_chain_paths": 20000,
+    "max_cycles": 5000,
+    "threshold_upper_tolerance": 0.03,
+    "fixed_second_lift_min": 0.5
+  },
+  "feature_multipliers": {
+    "f24_timestamp_coincidence": 1.0
+  },
+  "scoring": {
+    "baseline_enabled": true,
+    "saturation_start": 70,
+    "saturation_scale": 42,
+    "max_raw_for_100": 220,
+    "group_caps": {"amount": 120, "timing": 45, "coordination": 85, "network": 115},
+    "corroboration_min_families": 2,
+    "corroboration_min_points": 5,
+    "single_signal_max_score": 79
+  },
+  "levels": [
+    {"max": 29, "name": "low"},
+    {"max": 59, "name": "medium"},
+    {"max": 79, "name": "high"},
+    {"max": 100, "name": "critical"}
+  ],
+  "ml": {
+    "n_estimators": 1000,
+    "max_samples": 128,
+    "random_state": 42,
+    "contamination": "auto",
+    "hybrid_rule_weight": 0.65,
+    "hybrid_mode": "max",
+    "calibration": "absolute",
+    "min_rows": 20
+  }
+}

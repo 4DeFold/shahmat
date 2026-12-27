@@ -1,0 +1,3254 @@
+diff --git a/README.md b/README.md
+index fa875f2..1444e0b 100644
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,6 @@
+ # Secusafe
+ 
+-Secusafe помогает выбрать переводы для ручной проверки. В демонстрационном файле 1 000 операций по 205 счетам на 52 570 190 ₸. При пороге 70 в первую очередь нужно изучить 158 операций. Это сокращает начальную очередь на 84,2%. Фактическая экономия времени и предотвращённые потери не измерялись.
++Secusafe помогает выбрать переводы для ручной проверки. В демонстрационном файле 1 000 операций по 205 счетам на 52 570 190 ₸. При пороге 70 в первую очередь нужно изучить 149 операций. Это сокращает начальную очередь на 85,1%. Фактическая экономия времени и предотвращённые потери не измерялись.
+ 
+ ## Vercel
+ 
+@@ -25,6 +25,8 @@ npm run dev
+ | Переменная окружения | По умолчанию | Назначение |
+ |---|---|---|
+ | PORT | 8765 | Порт локального HTTP-сервера. Задаётся в оболочке перед запуском |
++| SECUSAFE_TIMEZONE | не задано (UTC для времени со смещением) | Пояс для ночных часов, например `Asia/Almaty` |
++| SECUSAFE_RATE_LIMIT | 60 | Запросов в минуту на адрес; `0` отключает ограничитель |
+ 
+ Ключи API не нужны. При таком запуске расчёт выполняется локально. Шрифты запрашиваются у Google Fonts, при отсутствии сети используются системные.
+ 
+@@ -39,10 +41,11 @@ npm run dev
+ 
+ ## Расчёт
+ 
+-- 24 признака учитывают суммы относительно истории отправителя, быстрые серии, транзит, дробление и циклы переводов.
+-- Isolation Forest с 1 000 деревьями выявляет аномалии относительно загруженного файла. Начальное значение генератора равно 42.
+-- Итог равен округлённой сумме 65% оценки правил и 35% оценки модели. Карточка показывает до трёх ведущих факторов правил.
++- 24 признака учитывают суммы относительно истории отправителя, быстрые серии, транзит, дробление и циклы переводов. Вклады складываются по четырём семействам с лимитами, поэтому коррелированные признаки не накапливаются.
++- Isolation Forest с 1 000 деревьями оценивает аномальность по абсолютным якорям `-score_samples`: чистый файл остаётся низким, доля флагов не фиксирована. Генератор — 42. Для файлов меньше 20 строк ML отключается.
++- Итог гибрида — `max(правила, 0.65·правила + 0.35·ML)`: модель может поднять строку, но не понижает то, что уже нашли правила. Без двух сработавших семейств правил оценка не выше 79. Карточка показывает до трёх ведущих факторов.
+ - Уровни составляют 0–29, 30–59, 60–79 и 80–100. Красная отметка включается отдельно с 70 баллов. Для счёта показан максимум по связанным операциям.
++- Предупреждения о качестве данных (часовой пояс, обрезанные секунды, слишком маленький файл) приходят в заголовке `X-Secusafe-Warnings` и показываются в интерфейсе.
+ 
+ [Описание алгоритма и CLI](docs/risk_algorithm.md)
+ 
+@@ -78,6 +81,6 @@ flowchart LR
+ 
+ ## Ограничения
+ 
+-Оценка задаёт приоритет проверки. Она не подтверждает мошенничество. Возможны ложные тревоги и пропуски. Разметка организаторов недоступна. Анализ учитывает весь файл, включая более поздние операции. Состав выборки влияет на результат, особенно при числе строк меньше 20.
++Оценка задаёт приоритет проверки. Она не подтверждает мошенничество. Веса и пороги не калиброваны на размеченных данных: доля ложных тревог на чистом файле не измерена. Разметка организаторов недоступна. Анализ учитывает весь файл, включая более поздние операции. Состав выборки по-прежнему влияет на ML-часть, хотя абсолютные якоря уменьшают этот эффект; при числе строк меньше 20 ML отключается и итог считается только по правилам.
+ 
+ Для графа доступно до 1 500 счетов. Размер JSON-запроса ограничен 4 МиБ, объём результатов — квотой sessionStorage браузера. Используйте одну вкладку для просмотра загруженного набора.
+diff --git a/backend/analysis/config.example.json b/backend/analysis/config.example.json
+index a24d2e0..61752cb 100644
+--- a/backend/analysis/config.example.json
++++ b/backend/analysis/config.example.json
+@@ -10,7 +10,12 @@
+     "transit_window_minutes": 360,
+     "chain_min_edges": 3,
+     "chain_max_edges": 6,
+-    "cycle_max_edges": 6
++    "cycle_max_edges": 6,
++    "max_window_rows": 200,
++    "max_chain_paths": 20000,
++    "max_cycles": 5000,
++    "threshold_upper_tolerance": 0.03,
++    "fixed_second_lift_min": 0.5
+   },
+   "feature_multipliers": {
+     "f24_timestamp_coincidence": 1.0
+@@ -19,7 +24,11 @@
+     "baseline_enabled": true,
+     "saturation_start": 70,
+     "saturation_scale": 42,
+-    "max_raw_for_100": 220
++    "max_raw_for_100": 220,
++    "group_caps": {"amount": 120, "timing": 45, "coordination": 85, "network": 115},
++    "corroboration_min_families": 2,
++    "corroboration_min_points": 5,
++    "single_signal_max_score": 79
+   },
+   "levels": [
+     {"max": 29, "name": "low"},
+@@ -32,6 +41,9 @@
+     "max_samples": 128,
+     "random_state": 42,
+     "contamination": "auto",
+-    "hybrid_rule_weight": 0.65
++    "hybrid_rule_weight": 0.65,
++    "hybrid_mode": "max",
++    "calibration": "absolute",
++    "min_rows": 20
+   }
+ }
+diff --git a/backend/analysis/risk.py b/backend/analysis/risk.py
+index 45ec07f..18c93e5 100644
+--- a/backend/analysis/risk.py
++++ b/backend/analysis/risk.py
+@@ -28,24 +28,34 @@ LABELS = {
+     'f23_sender_concentration': 'Основная часть поступлений от одного отправителя',
+     'f24_timestamp_coincidence': 'Время связанных операций совпадает',
+ }
++# A reason is only shown when the feature contributes at least this many points.
++REASON_MIN_POINTS = 2.0
+ 
+ 
+-def analyze(records):
++def analyze_records(records, timezone=None, config=None):
++    """Score records and return (per-transaction analysis, diagnostics)."""
+     if not isinstance(records, list) or not all(
+         isinstance(row, list) and len(row) == len(REQUIRED_COLUMNS)
+         and all(isinstance(v, str) for v in row) for row in records
+     ):
+         raise ValueError('Ожидаются восемь полей в каждой строке.')
+     frame = pd.DataFrame(records, columns=REQUIRED_COLUMNS)
+-    result = RiskEngine().score(frame, method='hybrid', explain=True)
++    engine = RiskEngine(config)
++    result = engine.score(frame, method='hybrid', explain=True, timezone=timezone)
+     analysis = {}
+     for entry in result.to_dict('records'):
+-        strongest = sorted(FEATURE_NAMES, key=entry.get, reverse=True)[:3]
++        strongest = sorted(FEATURE_NAMES, key=entry.get, reverse=True)
++        reasons = [LABELS[name] for name in strongest
++                   if entry[name] >= REASON_MIN_POINTS][:3]
+         analysis[entry['transaction_id']] = {
+             'score': entry['risk_score'],
+             'rules': entry['rule_score'],
+             'ml': entry['ml_score'],
+             'level': LEVELS[entry['risk_level']],
+-            'reasons': [LABELS[k] for k in strongest if entry[k] > 0],
++            'reasons': reasons,
+         }
+-    return analysis
++    return analysis, engine.last_meta
++
++
++def analyze(records, timezone=None, config=None):
++    return analyze_records(records, timezone=timezone, config=config)[0]
+diff --git a/backend/analysis/risk_algorithm.py b/backend/analysis/risk_algorithm.py
+index 245b916..4d4d8b6 100644
+--- a/backend/analysis/risk_algorithm.py
++++ b/backend/analysis/risk_algorithm.py
+@@ -4,6 +4,7 @@
+ from __future__ import annotations
+ 
+ import argparse
++import bisect
+ import copy
+ import io
+ import json
+@@ -15,7 +16,7 @@ from pathlib import Path
+ import numpy as np
+ import pandas as pd
+ 
+-VERSION = '1.0.0'
++VERSION = '1.1.0'
+ REQUIRED_COLUMNS = [
+     'transaction_id', 'timestamp', 'sender_account', 'receiver_account', 'amount',
+     'channel', 'city', 'sender_account_age_days',
+@@ -40,6 +41,19 @@ FEATURE_CAPS = {
+     'f21_atm_terminal': 16, 'f22_short_sender_history': 11,
+     'f23_sender_concentration': 4, 'f24_timestamp_coincidence': 1,
+ }
++FEATURE_FAMILIES = {
++    'amount': ['f01_amount_anomaly', 'f07_threshold_structuring', 'f17_accumulation', 'f22_short_sender_history'],
++    'timing': ['f02_night', 'f08_fixed_second_channel', 'f18_repeated_pair', 'f19_city_switch', 'f24_timestamp_coincidence'],
++    'coordination': ['f03_rapid_series', 'f06_incoming_diversity', 'f09_equal_incoming_amount',
++                     'f10_fan_out', 'f11_homogeneous_channel', 'f23_sender_concentration'],
++    'network': ['f04_new_account_transit', 'f05_transit', 'f12_chain', 'f13_gradual_decrease',
++                'f14_cycle', 'f15_split', 'f16_merge', 'f20_network_geography', 'f21_atm_terminal'],
++}
++DEFAULT_GROUP_CAPS = {'amount': 120.0, 'timing': 45.0, 'coordination': 85.0, 'network': 115.0}
++DEFAULT_Z_ANCHORS = [[0.5, 0], [2, 50], [3, 70], [4, 85], [6, 97], [8, 100]]
++# IsolationForest `-score_samples` values: ~0.5 is typical, >0.7 is a clear outlier.
++DEFAULT_ANOMALY_ANCHORS = [[0.45, 0], [0.55, 20], [0.62, 50], [0.68, 75], [0.72, 90], [0.76, 100]]
++
+ DEFAULT_CONFIG = {
+     'version': 1,
+     'thresholds': {
+@@ -53,10 +67,12 @@ DEFAULT_CONFIG = {
+         'incoming_min_distinct': 5,
+         'round_thresholds': [50000, 100000, 200000, 500000, 1000000],
+         'threshold_tolerance': 0.06,
++        'threshold_upper_tolerance': 0.03,
+         'threshold_repeat_window_hours': 24,
+         'threshold_repeat_min_count': 3,
+         'fixed_min_count': 8,
+         'fixed_min_share': 0.8,
++        'fixed_second_lift_min': 0.5,
+         'equal_window_hours': 48,
+         'equal_min_senders': 4,
+         'transit_window_minutes': 360,
+@@ -86,6 +102,9 @@ DEFAULT_CONFIG = {
+         'short_history_max_count': 3,
+         'city_switch_window_minutes': 120,
+         'pair_repeat_min_count': 3,
++        'max_window_rows': 200,
++        'max_chain_paths': 20000,
++        'max_cycles': 5000,
+     },
+     'feature_multipliers': {name: 1.0 for name in FEATURE_NAMES},
+     'scoring': {
+@@ -93,6 +112,10 @@ DEFAULT_CONFIG = {
+         'saturation_start': 70,
+         'saturation_scale': 42,
+         'max_raw_for_100': 220,
++        'group_caps': dict(DEFAULT_GROUP_CAPS),
++        'corroboration_min_families': 2,
++        'corroboration_min_points': 5.0,
++        'single_signal_max_score': 79,
+     },
+     'levels': [
+         {'max': 29, 'name': 'low'},
+@@ -106,6 +129,11 @@ DEFAULT_CONFIG = {
+         'random_state': 42,
+         'contamination': 'auto',
+         'hybrid_rule_weight': 0.65,
++        'hybrid_mode': 'max',
++        'calibration': 'absolute',
++        'anomaly_anchors': [list(pair) for pair in DEFAULT_ANOMALY_ANCHORS],
++        'z_anchors': [list(pair) for pair in DEFAULT_Z_ANCHORS],
++        'min_rows': 20,
+     },
+ }
+ 
+@@ -177,6 +205,8 @@ def validate_config(cfg: dict) -> None:
+         raise ValueError('threshold_tolerance must be below 1; fixed_min_share and accumulation_max_out_ratio must not exceed 1.')
+     if t['transit_ratio_min'] >= t['transit_ratio_max']:
+         raise ValueError('transit_ratio_min must be less than transit_ratio_max.')
++    if t['threshold_upper_tolerance'] >= 1:
++        raise ValueError('threshold_upper_tolerance must be below 1.')
+     for name in ['chain_min_edges', 'chain_max_edges', 'cycle_max_edges']:
+         if t[name] < 3:
+             raise ValueError(f'{name} must be at least 3.')
+@@ -195,9 +225,36 @@ def validate_config(cfg: dict) -> None:
+         raise ValueError('scoring.saturation_start must be between 0 and 100.')
+     if not number(scoring['max_raw_for_100']) or scoring['max_raw_for_100'] <= scoring['saturation_start']:
+         raise ValueError('scoring.max_raw_for_100 must exceed saturation_start.')
++    if isinstance(scoring['group_caps'], dict) is False:
++        raise ValueError('scoring.group_caps must be an object.')
++    if set(scoring['group_caps']) != set(FEATURE_FAMILIES):
++        raise ValueError('scoring.group_caps must define exactly: ' + ', '.join(sorted(FEATURE_FAMILIES)))
++    for name, value in scoring['group_caps'].items():
++        if not number(value) or value <= 0:
++            raise ValueError(f'scoring.group_caps.{name} must be a positive number.')
++    if not positive_integer(scoring['corroboration_min_families']):
++        raise ValueError('scoring.corroboration_min_families must be a positive integer.')
++    if not number(scoring['corroboration_min_points']) or scoring['corroboration_min_points'] < 0:
++        raise ValueError('scoring.corroboration_min_points must be a non-negative number.')
++    if not number(scoring['single_signal_max_score']) or not 0 <= scoring['single_signal_max_score'] <= 100:
++        raise ValueError('scoring.single_signal_max_score must be between 0 and 100.')
+     ml = cfg['ml']
++    if ml['calibration'] not in ('absolute', 'zscore', 'quantile'):
++        raise ValueError('ml.calibration must be absolute, zscore or quantile.')
++    for key in ('anomaly_anchors', 'z_anchors'):
++        points = ml[key]
++        if not isinstance(points, list) or len(points) < 2 or not all(
++                isinstance(pair, list) and len(pair) == 2 and number(pair[0]) and number(pair[1]) for pair in points):
++            raise ValueError(f'ml.{key} must be a list of [value, score] pairs.')
++        xs = [pair[0] for pair in points]
++        if xs != sorted(set(xs)) or any(not 0 <= pair[1] <= 100 for pair in points):
++            raise ValueError(f'ml.{key} must have ascending values and scores within 0..100.')
++    if not positive_integer(ml['min_rows']) or ml['min_rows'] < 2:
++        raise ValueError('ml.min_rows must be an integer of at least 2.')
+     if not number(ml['hybrid_rule_weight']) or not 0 <= ml['hybrid_rule_weight'] <= 1:
+         raise ValueError('ml.hybrid_rule_weight must be between 0 and 1.')
++    if ml['hybrid_mode'] not in ('max', 'blend'):
++        raise ValueError('ml.hybrid_mode must be max or blend.')
+     if not positive_integer(ml['n_estimators']):
+         raise ValueError('ml.n_estimators must be a positive integer.')
+     if not (positive_integer(ml['max_samples']) or (isinstance(ml['max_samples'], float) and 0 < ml['max_samples'] <= 1)):
+@@ -229,19 +286,27 @@ def set_max(values: np.ndarray, index: int, value: float) -> None:
+         values[index] = value
+ 
+ 
+-def window_groups(indices: list[int], times: list[pd.Timestamp], minutes: float, min_size: int = 2):
+-    """All maximal rolling windows; indices must be time-sorted."""
++def window_groups(indices: list[int], times: list[pd.Timestamp], minutes: float, min_size: int = 2,
++                  max_rows: int | None = None):
++    """Rolling windows that only grow; indices must be time-sorted.
++
++    Nested windows carry no extra information for the features that use them, so only
++    windows whose right edge advanced are returned. `max_rows` caps the work performed
++    on accounts with huge activity inside one window.
++    """
+     groups = []
+     right = 0
++    last_right = -1
++    limit = max_rows or len(indices)
+     for left in range(len(indices)):
+         if right < left:
+             right = left
+-        while right < len(indices) and (times[indices[right]] - times[indices[left]]).total_seconds() <= minutes * 60:
++        while (right < len(indices) and right - left < limit
++               and (times[indices[right]] - times[indices[left]]).total_seconds() <= minutes * 60):
+             right += 1
+-        if right - left >= min_size:
+-            group = indices[left:right]
+-            if not groups or group[-1] != groups[-1][-1]:
+-                groups.append(group)
++        if right - left >= min_size and right > last_right:
++            groups.append(indices[left:right])
++            last_right = right
+     return groups
+ 
+ 
+@@ -339,6 +404,7 @@ class RiskEngine:
+         self.config = deep_merge(DEFAULT_CONFIG, config or {})
+         validate_config(self.config)
+         self.thresholds = self.config['thresholds']
++        self.last_meta = {'warnings': [], 'rows': 0, 'ml_reliable': False}
+ 
+     @staticmethod
+     def _sender_ratios(frame: pd.DataFrame) -> np.ndarray:
+@@ -387,6 +453,8 @@ class RiskEngine:
+             related[receivers[i]].append(i)
+             pairs[(senders[i], receivers[i])].append(i)
+ 
++        incoming_times = {account: [times[i] for i in indices] for account, indices in incoming.items()}
++        warnings = []
+         f = {name: np.zeros(n, dtype=float) for name in FEATURE_NAMES}
+         cfg = self.thresholds
+         ratios = self._sender_ratios(frame)
+@@ -434,6 +502,7 @@ class RiskEngine:
+                 f['f02_night'][i] = 8 + 2 * (1 - math.exp(-amounts[i] / 25000))
+ 
+         # 8. Fixed second + channel across an account (not a global timestamp coincidence).
++        second_counts = Counter(seconds.tolist())
+         fixed_accounts = {}
+         for account, indices in related.items():
+             if len(indices) < cfg['fixed_min_count']:
+@@ -443,15 +512,25 @@ class RiskEngine:
+                 continue
+             (second, channel), count = counts.most_common(1)[0]
+             share = count / len(indices)
+-            if count >= cfg['fixed_min_count'] and share >= cfg['fixed_min_share']:
++            # Compare against the file without this account's own rows: only a second
++            # that is rare elsewhere is evidence. With truncated timestamps every row
++            # shares second 00, the lift is zero and f08 stays off.
++            others = n - len(indices)
++            if others > 0:
++                baseline = (second_counts.get(second, 0) - count) / others
++            else:
++                baseline = second_counts.get(second, 0) / n
++            lift = share - baseline
++            if count >= cfg['fixed_min_count'] and share >= cfg['fixed_min_share'] and lift >= cfg['fixed_second_lift_min']:
+                 fixed_accounts[account] = (second, channel, count, len(indices))
+                 for i in indices:
+                     if (seconds[i], channels[i]) == (second, channel):
+-                        f['f08_fixed_second_channel'][i] = 42 * clip((count - 5) / 6) * clip((share - 0.55) / 0.45)
++                        f['f08_fixed_second_channel'][i] = 42 * clip((count - 5) / 6) * clip(
++                            (lift - cfg['fixed_second_lift_min']) / 0.4)
+ 
+         # 9. Exact equal incoming amount from many distinct senders.
+         for account, indices in incoming.items():
+-            for group in window_groups(indices, times, cfg['equal_window_hours'] * 60, cfg['equal_min_senders']):
++            for group in window_groups(indices, times, cfg['equal_window_hours'] * 60, cfg['equal_min_senders'], cfg['max_window_rows']):
+                 by_amount = defaultdict(list)
+                 for i in group:
+                     by_amount[amounts[i]].append(i)
+@@ -466,7 +545,7 @@ class RiskEngine:
+ 
+         # 3, 10, 11. Rapid outgoing activity, distinct fan, and homogeneous channel only in anomalous groups.
+         for account, indices in outgoing.items():
+-            groups = maximal_groups([g for g in window_groups(indices, times, cfg['rapid_window_minutes'], cfg['rapid_min_count'])])
++            groups = maximal_groups([g for g in window_groups(indices, times, cfg['rapid_window_minutes'], cfg['rapid_min_count'], cfg['max_window_rows'])])
+             for group in groups:
+                 if len(group) < cfg['rapid_min_count']:
+                     continue
+@@ -498,7 +577,7 @@ class RiskEngine:
+ 
+         # 6. Incoming diversity; ordinary monthly hubs are dampened.
+         for account, indices in incoming.items():
+-            groups = maximal_groups([g for g in window_groups(indices, times, cfg['incoming_window_hours'] * 60, 3)])
++            groups = maximal_groups([g for g in window_groups(indices, times, cfg['incoming_window_hours'] * 60, 3, cfg['max_window_rows'])])
+             for group in groups:
+                 distinct = len({senders[i] for i in group})
+                 if distinct < 3:
+@@ -532,8 +611,10 @@ class RiskEngine:
+         # 7 and 18. Threshold proximity/structuring and repeated directed pairs.
+         def threshold_info(amount):
+             for threshold in cfg['round_thresholds']:
+-                if threshold * (1 - cfg['threshold_tolerance']) <= amount < threshold:
+-                    return threshold, (threshold - amount) / threshold
++                low = threshold * (1 - cfg['threshold_tolerance'])
++                high = threshold * (1 + cfg['threshold_upper_tolerance'])
++                if low <= amount <= high:
++                    return threshold, abs(threshold - amount) / threshold
+             return None, None
+ 
+         for i, amount in enumerate(amounts):
+@@ -567,12 +648,12 @@ class RiskEngine:
+                 if threshold is not None:
+                     by_threshold[threshold].append(i)
+             for threshold, candidates in by_threshold.items():
+-                for group in maximal_groups([g for g in window_groups(candidates, times, cfg['threshold_repeat_window_hours'] * 60, cfg['threshold_repeat_min_count'])]):
++                for group in maximal_groups([g for g in window_groups(candidates, times, cfg['threshold_repeat_window_hours'] * 60, cfg['threshold_repeat_min_count'], cfg['max_window_rows'])]):
+                     values = [amounts[i] for i in group]
+                     if max(values) - min(values) > threshold * 0.035:
+                         continue
+                     span = (times[group[-1]] - times[group[0]]).total_seconds() / 3600
+-                    closeness = float(np.mean([(threshold - value) / threshold for value in values]))
++                    closeness = float(np.mean([abs(threshold - value) / threshold for value in values]))
+                     strength = 41 + 3 * min(3, len(group) - 3) + 3 * math.exp(-span / 8) + 3 * clip((0.035 - closeness) / 0.035)
+                     for i in group:
+                         set_max(f['f07_threshold_structuring'], i, strength)
+@@ -623,7 +704,14 @@ class RiskEngine:
+             for j in out_indices:
+                 if amounts[j] < cfg['transit_min_amount']:
+                     continue
+-                for i in incoming.get(account, []):
++                entries = incoming.get(account, [])
++                if entries:
++                    stamps = incoming_times[account]
++                    left = bisect.bisect_left(stamps, times[j] - pd.Timedelta(minutes=cfg['transit_window_minutes']))
++                    window = entries[left:bisect.bisect_right(stamps, times[j])]
++                else:
++                    window = []
++                for i in window:
+                     if i == j or senders[i] == account or receivers[j] == account:
+                         continue
+                     gap = (times[j] - times[i]).total_seconds() / 60
+@@ -690,9 +778,16 @@ class RiskEngine:
+             for i in graph:
+                 graph[i] = sorted(set(graph[i]))
+ 
++        predecessors = {node: 0 for node in adjacency}
++        for targets in adjacency.values():
++            for target in targets:
++                predecessors[target] = predecessors.get(target, 0) + 1
++        roots = [node for node in adjacency if predecessors.get(node, 0) == 0]
++        path_budget = [int(cfg['max_chain_paths'])]
++
+         def enumerate_paths(start):
+             stack = [([start], [senders[start], receivers[start]])]
+-            while stack:
++            while stack and path_budget[0] > 0:
+                 path, visited = stack.pop()
+                 last = path[-1]
+                 extended = False
+@@ -704,9 +799,10 @@ class RiskEngine:
+                     stack.append((path + [j], visited + [receivers[j]]))
+                     extended = True
+                 if not extended or len(path) >= cfg['chain_min_edges']:
++                    path_budget[0] -= 1
+                     yield path
+ 
+-        for start in range(n):
++        for start in roots:
+             for path in enumerate_paths(start):
+                 if len(path) < cfg['chain_min_edges']:
+                     continue
+@@ -722,14 +818,18 @@ class RiskEngine:
+                     set_max(f['f20_network_geography'], i, geo)
+ 
+         cycles = set()
++        cycle_budget = [int(cfg['max_cycles'])]
+         for start in range(n):
++            if cycle_budget[0] <= 0:
++                break
+             origin = senders[start]
+             stack = [([start], [origin, receivers[start]])]
+-            while stack:
++            while stack and cycle_budget[0] > 0:
+                 path, visited = stack.pop()
+                 last = path[-1]
+                 if len(path) >= 3 and receivers[last] == origin:
+                     cycles.add(tuple(sorted(path)))
++                    cycle_budget[0] -= 1
+                     continue
+                 if len(path) >= cfg['cycle_max_edges']:
+                     continue
+@@ -786,7 +886,7 @@ class RiskEngine:
+         # 16. Multiple distinct high-value branches converge.
+         merge_events = []
+         for account, indices in incoming.items():
+-            for group in maximal_groups([g for g in window_groups(indices, times, cfg['merge_window_minutes'], cfg['merge_min_senders'])]):
++            for group in maximal_groups([g for g in window_groups(indices, times, cfg['merge_window_minutes'], cfg['merge_min_senders'], cfg['max_window_rows'])]):
+                 large = [i for i in group if amounts[i] >= cfg['merge_min_each']]
+                 distinct = len({senders[i] for i in large})
+                 total = sum(amounts[i] for i in large)
+@@ -846,7 +946,10 @@ class RiskEngine:
+         by_time = defaultdict(list)
+         for i in range(n):
+             by_time[times[i]].append(i)
+-        for group in by_time.values():
++        timestamp_share = max((len(group) for group in by_time.values()), default=0) / n if n else 0.0
++        if timestamp_share > 0.5:
++            warnings.append('Большая часть отметок времени совпадает до секунды: признак f24 отключён как артефакт точности данных.')
++        for group in ([] if timestamp_share > 0.5 else by_time.values()):
+             if len(group) < 2:
+                 continue
+             for i in group:
+@@ -861,27 +964,55 @@ class RiskEngine:
+         for name in FEATURE_NAMES:
+             f[name] = np.clip(f[name], 0, FEATURE_CAPS[name])
+         features = pd.DataFrame(f, index=frame.index)
+-        details = {'sender_ratio': ratios, 'direct_links': direct_links, 'cycles': cycles, 'split_events': split_events, 'merge_events': merge_events}
++        if n and any(value / n >= 0.9 for value in second_counts.values()):
++            warnings.append('Секунды в отметках времени почти всегда одинаковы: совпадение секунды не считается аномалией (f08).')
++        details = {'sender_ratio': ratios, 'direct_links': direct_links, 'cycles': cycles,
++                   'split_events': split_events, 'merge_events': merge_events,
++                   'warnings': warnings, 'rows': n}
+         return features, baseline, details
+ 
+     def rule_scores(self, features: pd.DataFrame, baseline: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
++        components = self.rule_components(features, baseline)
++        return components['score'], components['raw']
++
++    def rule_components(self, features: pd.DataFrame, baseline: np.ndarray) -> dict:
++        """Additive rule score with per-family caps and a corroboration ceiling.
++
++        Correlated features describe the same flow, so each family is capped before the
++        sum. A score above `single_signal_max_score` then requires at least
++        `corroboration_min_families` families to fire, which stops one huge amount from
++        reaching the critical band on its own.
++        """
+         weighted = features.copy()
+         for name in FEATURE_NAMES:
+             weighted[name] *= self.config['feature_multipliers'].get(name, 1.0)
+-        raw = weighted.sum(axis=1).to_numpy(dtype=float) + baseline
+         scoring = self.config['scoring']
++        family_points = {family: weighted[columns].sum(axis=1).to_numpy(dtype=float)
++                         for family, columns in FEATURE_FAMILIES.items()}
++        total = np.zeros(len(features), dtype=float)
++        capped = np.zeros(len(features), dtype=float)
++        for family, points in family_points.items():
++            total += points
++            capped += np.minimum(points, float(scoring['group_caps'][family]))
++        raw = capped + baseline
++        fired = np.zeros(len(features), dtype=int)
++        for points in family_points.values():
++            fired += (points >= float(scoring['corroboration_min_points'])).astype(int)
+         scores = []
+-        for value in raw:
++        for value, families in zip(raw, fired):
+             if value <= scoring['saturation_start']:
+                 score = value
+             elif value >= scoring['max_raw_for_100']:
+                 score = 100
+             else:
+                 score = scoring['saturation_start'] + (100 - scoring['saturation_start']) * (1 - math.exp(-(value - scoring['saturation_start']) / scoring['saturation_scale']))
+-            scores.append(min(100, max(0, half_up(score))))
+-        return np.array(scores, dtype=int), raw
++            score = min(100, max(0, score))
++            if families < scoring['corroboration_min_families']:
++                score = min(score, float(scoring['single_signal_max_score']))
++            scores.append(half_up(score))
++        return {'score': np.array(scores, dtype=int), 'raw': raw, 'adjustment': total - capped, 'families': fired}
+ 
+-    def ml_scores(self, frame: pd.DataFrame, features: pd.DataFrame, details: dict) -> tuple[np.ndarray, np.ndarray]:
++    def ml_scores(self, frame: pd.DataFrame, features: pd.DataFrame, details: dict) -> tuple[np.ndarray, np.ndarray, bool]:
+         try:
+             from sklearn.ensemble import IsolationForest
+         except ImportError as exc:
+@@ -909,53 +1040,115 @@ class RiskEngine:
+         model = IsolationForest(n_estimators=params['n_estimators'], max_samples=max_samples, contamination=params['contamination'], random_state=params['random_state'], n_jobs=1)
+         model.fit(matrix)
+         anomaly = -model.score_samples(matrix)
+-        lo, hi = float(anomaly.min()), float(anomaly.max())
+-        if hi <= lo:
+-            calibrated = np.zeros(len(frame))
+-        elif len(frame) < 20:
+-            calibrated = 100 * (anomaly - lo) / (hi - lo)
+-        else:
+-            quantiles = [0, .50, .75, .80, .83, .84, .85, .90, .95, .99, 1]
+-            anchors = [0, 3, 10, 15, 20, 70, 75, 80, 88, 97, 100]
+-            points = np.quantile(anomaly, quantiles)
+-            unique_points, unique_anchors = [], []
+-            for point, anchor in zip(points, anchors):
+-                if not unique_points or point > unique_points[-1]:
+-                    unique_points.append(point)
+-                    unique_anchors.append(anchor)
+-                # For tied anomaly values keep the first (conservative) anchor.
+-            calibrated = np.interp(anomaly, unique_points, unique_anchors)
+-        scores = np.floor(np.clip(calibrated, 0, 100) + 0.5).astype(int)
+-        return scores, anomaly
+-
+-    def score(self, frame: pd.DataFrame, method: str = 'rules', explain: bool = False, include_level: bool = True) -> pd.DataFrame:
++        # A forest fitted on fewer rows than `min_rows` only ranks noise, so the ML
++        # half is switched off and the hybrid score falls back to the rules.
++        reliable = len(frame) >= int(params['min_rows'])
++        if not reliable:
++            return np.zeros(len(frame), dtype=int), anomaly, False
++        return self._calibrate_ml(anomaly), anomaly, True
++
++    def _calibrate_ml(self, anomaly: np.ndarray) -> np.ndarray:
++        params = self.config['ml']
++        if params['calibration'] == 'quantile':
++            # Legacy behaviour: fixed quantile anchors, which flag ~16% of every batch.
++            lo, hi = float(anomaly.min()), float(anomaly.max())
++            if hi <= lo:
++                calibrated = np.zeros(len(anomaly))
++            else:
++                quantiles = [0, .50, .75, .80, .83, .84, .85, .90, .95, .99, 1]
++                anchors = [0, 3, 10, 15, 20, 70, 75, 80, 88, 97, 100]
++                points = np.quantile(anomaly, quantiles)
++                unique_points, unique_anchors = [], []
++                for point, anchor in zip(points, anchors):
++                    if not unique_points or point > unique_points[-1]:
++                        unique_points.append(point)
++                        unique_anchors.append(anchor)
++                calibrated = np.interp(anomaly, unique_points, unique_anchors)
++            return np.floor(np.clip(calibrated, 0, 100) + 0.5).astype(int)
++        if float(np.ptp(anomaly)) <= 1e-12:
++            # Every row is equally anomalous: there is nothing to rank.
++            return np.zeros(len(anomaly), dtype=int)
++        if params['calibration'] == 'absolute':
++            # Absolute anchors on -score_samples. A clean batch stays low, so the
++            # flagged share is no longer fixed at ~16% of every file.
++            pairs = np.array(params['anomaly_anchors'], dtype=float)
++            calibrated = np.interp(anomaly, pairs[:, 0], pairs[:, 1])
++            return np.floor(np.clip(calibrated, 0, 100) + 0.5).astype(int)
++        # Z-score calibration: the median is the zero point, the MAD is the unit.
++        center = float(np.median(anomaly))
++        spread = float(np.median(np.abs(anomaly - center))) * 1.4826
++        if spread <= 1e-12:
++            q75, q25 = np.quantile(anomaly, [0.75, 0.25])
++            spread = float(q75 - q25) / 1.349
++        if spread <= 1e-12:
++            spread = float(np.std(anomaly))
++        if spread <= 1e-12:
++            return np.zeros(len(anomaly), dtype=int)
++        z = (anomaly - center) / spread
++        pairs = np.array(params['z_anchors'], dtype=float)
++        calibrated = np.interp(z, pairs[:, 0], pairs[:, 1])
++        return np.floor(np.clip(calibrated, 0, 100) + 0.5).astype(int)
++
++    def score(self, frame: pd.DataFrame, method: str = 'rules', explain: bool = False,
++              include_level: bool = True, timezone: str | None = None) -> pd.DataFrame:
+         if method not in ('rules', 'isolation-forest', 'hybrid'):
+             raise ValueError('method must be rules, isolation-forest, or hybrid.')
+-        frame = validate_transactions(frame)
++        frame = validate_transactions(frame, timezone=timezone)
+         features, baseline, details = self._extract_features(frame)
+-        rule, raw = self.rule_scores(features, baseline)
++        components = self.rule_components(features, baseline)
++        rule, raw = components['score'], components['raw']
+         ml = None
+         anomaly = None
++        ml_reliable = False
+         if method in ('isolation-forest', 'hybrid'):
+-            ml, anomaly = self.ml_scores(frame, features, details)
++            ml, anomaly, ml_reliable = self.ml_scores(frame, features, details)
+         if method == 'rules':
+             score = rule
+         elif method == 'isolation-forest':
+             score = ml
+         elif method == 'hybrid':
+             weight = self.config['ml']['hybrid_rule_weight']
+-            score = np.floor(np.clip(weight * rule + (1 - weight) * ml, 0, 100) + 0.5).astype(int)
++            if ml is None or not ml_reliable:
++                # Unreliable (too small) batch: do not dilute the rules with noise.
++                score = rule
++            elif self.config['ml']['hybrid_mode'] == 'blend':
++                # Legacy: a flat 0.65/0.35 mix, which also lowers rule-only rows.
++                score = np.floor(np.clip(weight * rule + (1 - weight) * ml, 0, 100) + 0.5).astype(int)
++            else:
++                # Default: the model can lift a row, but a zero model score never
++                # demotes a row that the rules already consider suspicious.
++                blended = weight * rule + (1 - weight) * ml
++                score = np.floor(np.clip(np.maximum(rule, blended), 0, 100) + 0.5).astype(int)
+         else:
+             raise ValueError('method must be rules, isolation-forest, or hybrid.')
++        if method != 'isolation-forest':
++            # The corroboration ceiling also applies to the hybrid result: without a
++            # second rule family the model cannot promote a row to the critical band.
++            scoring = self.config['scoring']
++            ceiling = np.where(components['families'] < scoring['corroboration_min_families'],
++                               scoring['single_signal_max_score'], 100)
++            score = np.minimum(score, ceiling).astype(int)
++        warnings = list(details.get('warnings', []))
++        if getattr(frame.timestamp.dt, 'tz', None) is None and timezone is None:
++            warnings.append('Отметки времени без часового пояса: ночные часы считаются по времени как записано.')
++        elif getattr(frame.timestamp.dt, 'tz', None) is not None and timezone is None:
++            warnings.append('Часовой пояс не задан: время приведено к UTC, ночные часы могут не совпадать с местными.')
++        if len(frame) < int(self.config['ml']['min_rows']) and method != 'rules':
++            warnings.append(f'В файле {len(frame)} операций: ML-оценка отключена (нужно {int(self.config["ml"]["min_rows"])}), итог считается только по правилам.')
++        self.last_meta = {'warnings': warnings, 'rows': len(frame), 'ml_reliable': bool(ml_reliable),
++                          'calibration': self.config['ml']['calibration'], 'version': VERSION}
+         output = pd.DataFrame({'transaction_id': frame.transaction_id, 'risk_score': score})
+         if include_level or explain:
+             output['risk_level'] = [self.level(int(value)) for value in score]
+         if explain:
+             output['raw_rule_score'] = np.round(raw, 4)
+             output['baseline'] = np.round(baseline, 4)
++            output['group_adjustment'] = np.round(components['adjustment'], 4)
++            output['families_fired'] = components['families']
+             if ml is not None:
+                 output['rule_score'] = rule
+                 output['ml_score'] = ml
++                output['ml_reliable'] = int(ml_reliable)
+                 output['isolation_forest_anomaly'] = np.round(anomaly, 8)
+             for name in FEATURE_NAMES:
+                 output[name] = np.round(features[name] * self.config['feature_multipliers'].get(name, 1.0), 4)
+@@ -1008,7 +1201,10 @@ def main(argv=None) -> int:
+             raise ValueError('Input and output paths must be different; refusing to overwrite the source CSV.')
+         frame = load_transactions(input_path, encoding=args.encoding, delimiter=args.delimiter, timezone=args.timezone)
+         engine = RiskEngine(config)
+-        result = engine.score(frame, method=args.method, explain=args.explain, include_level=args.include_level)
++        result = engine.score(frame, method=args.method, explain=args.explain,
++                              include_level=args.include_level, timezone=args.timezone)
++        for message in engine.last_meta.get('warnings', []):
++            print(f'Warning: {message}', file=sys.stderr)
+         if args.output == '-':
+             result.to_csv(sys.stdout, index=False, lineterminator='\n')
+         else:
+diff --git a/backend/api_handler.py b/backend/api_handler.py
+index da81148..81ee702 100644
+--- a/backend/api_handler.py
++++ b/backend/api_handler.py
+@@ -1,17 +1,29 @@
+ import json
++import os
++import time
++from collections import defaultdict, deque
+ from http.server import BaseHTTPRequestHandler
+-from urllib.parse import urlsplit
++from urllib.parse import quote, urlsplit
+ 
+ if __package__:
+-    from .analysis.risk import analyze
++    from .analysis.risk import analyze_records
+     from .analysis.graph import layout
+ else:
+-    from analysis.risk import analyze
++    from analysis.risk import analyze_records
+     from analysis.graph import layout
+ 
++MAX_BODY = 4 * 1024 * 1024
++# Local time zone for the night feature. Aware timestamps are converted to UTC by
++# default, which shifts "night" by the offset; set SECUSAFE_TIMEZONE=Asia/Almaty.
++TIMEZONE = os.environ.get('SECUSAFE_TIMEZONE') or None
++# Requests per minute per client address; 0 disables the limiter.
++RATE_LIMIT = int(os.environ.get('SECUSAFE_RATE_LIMIT', '60'))
++RATE_WINDOW = 60.0
++_buckets = defaultdict(deque)
++
+ 
+ class ApiHandler(BaseHTTPRequestHandler):
+-    def reply(self, status, data, mime='application/json'):
++    def reply(self, status, data, mime='application/json', headers=None):
+         if not isinstance(data, bytes):
+             data = json.dumps(data, ensure_ascii=False).encode()
+         self.send_response(status)
+@@ -19,6 +31,8 @@ class ApiHandler(BaseHTTPRequestHandler):
+         self.send_header('Content-Length', str(len(data)))
+         self.send_header('Cache-Control', 'no-store')
+         self.send_header('X-Content-Type-Options', 'nosniff')
++        for name, value in (headers or {}).items():
++            self.send_header(name, value)
+         self.end_headers()
+         self.wfile.write(data)
+ 
+@@ -26,6 +40,21 @@ class ApiHandler(BaseHTTPRequestHandler):
+         # URLs can contain account and transaction IDs.
+         pass
+ 
++    def allow(self, address):
++        if RATE_LIMIT <= 0:
++            return True
++        now = time.monotonic()
++        bucket = _buckets[address]
++        while bucket and now - bucket[0] > RATE_WINDOW:
++            bucket.popleft()
++        if len(bucket) >= RATE_LIMIT:
++            return False
++        bucket.append(now)
++        if len(_buckets) > 4096:
++            for key in [key for key, value in _buckets.items() if not value]:
++                del _buckets[key]
++        return True
++
+     def do_POST(self):
+         path = urlsplit(self.path).path
+         if path not in ('/api/risk', '/api/layout') or path != getattr(self, 'route', path):
+@@ -36,9 +65,13 @@ class ApiHandler(BaseHTTPRequestHandler):
+             return self.reply(403, {})
+         if self.headers.get_content_type() != 'application/json':
+             return self.reply(415, {})
++        if not self.allow(getattr(self, 'client_address', ('unknown', 0))[0]):
++            return self.reply(429, {'error': 'Слишком много запросов. Повторите через минуту.'},
++                              headers={'Retry-After': '60'})
++        headers = {}
+         try:
+             size = int(self.headers.get('Content-Length', 0))
+-            if not 0 < size <= 4 * 1024 * 1024:
++            if not 0 < size <= MAX_BODY:
+                 return self.reply(413, {'error': 'Недопустимый размер данных.'})
+             payload = json.loads(self.rfile.read(size))
+             if not isinstance(payload, list) or not payload:
+@@ -51,7 +84,12 @@ class ApiHandler(BaseHTTPRequestHandler):
+                     raise ValueError('Граф превышает 1500 счетов.')
+                 result = layout(payload)
+             else:
+-                result = analyze(payload)
++                result, meta = analyze_records(payload, timezone=TIMEZONE)
++                warnings = meta.get('warnings', [])
++                if warnings:
++                    headers['X-Secusafe-Warnings'] = quote(json.dumps(warnings, ensure_ascii=False))[:3800]
++                headers['X-Secusafe-Ml-Reliable'] = '1' if meta.get('ml_reliable') else '0'
++                headers['X-Secusafe-Calibration'] = str(meta.get('calibration', ''))
+         except ValueError as exc:
+             msg = str(exc)
+             for source, target in [
+@@ -67,4 +105,4 @@ class ApiHandler(BaseHTTPRequestHandler):
+             return self.reply(422, {'error': msg[:400]})
+         except Exception:
+             return self.reply(500, {'error': 'Ошибка расчёта риска.'})
+-        self.reply(200, result)
++        self.reply(200, result, headers=headers)
+diff --git a/backend/tests/test_fixes.py b/backend/tests/test_fixes.py
+new file mode 100644
+index 0000000..2d8bccc
+--- /dev/null
++++ b/backend/tests/test_fixes.py
+@@ -0,0 +1,155 @@
++"""Regression tests for the 1.1.0 calibration, corroboration and artefact fixes."""
++import random
++import unittest
++from datetime import datetime, timedelta
++from pathlib import Path
++
++import numpy as np
++import pandas as pd
++
++ROOT = Path(__file__).resolve().parents[1] / 'analysis'
++import sys
++sys.path.insert(0, str(ROOT))
++from risk_algorithm import (FEATURE_CAPS, FEATURE_FAMILIES, FEATURE_NAMES, DEFAULT_CONFIG,
++                            RiskEngine, validate_transactions)
++
++BASE = datetime(2026, 10, 5, 10, 0, 0)
++
++
++def boring(rows=300, seconds=True, seed=11):
++    """Ordinary retail traffic: business hours, habitual channel/city, ordinary amounts."""
++    random.seed(seed)
++    accounts = [f'ACC{i:03d}' for i in range(30)]
++    channel = {a: random.choice(['mobile', 'web', 'pos']) for a in accounts}
++    city = {a: random.choice(['Almaty', 'Astana', 'Shymkent']) for a in accounts}
++    age = {a: random.randint(200, 3000) for a in accounts}
++    data = []
++    for k in range(rows):
++        sender = random.choice(accounts)
++        receiver = random.choice([a for a in accounts if a != sender])
++        moment = BASE + timedelta(days=random.randint(0, 40), hours=random.randint(0, 8),
++                                  minutes=random.randint(0, 59),
++                                  seconds=random.randint(0, 59) if seconds else 0)
++        amount = round(min(90000, max(1500, random.lognormvariate(9.8, 0.5))), 2)
++        data.append({'transaction_id': f'T{k:05d}', 'timestamp': moment.isoformat(sep=' '),
++                     'sender_account': sender, 'receiver_account': receiver, 'amount': amount,
++                     'channel': channel[sender], 'city': city[sender], 'age': age[sender]})
++    frame = pd.DataFrame(data)
++    frame['sender_account_age_days'] = frame['age'].astype(str)
++    return frame.drop(columns=['age'])
++
++
++def row(identifier, sender='A', receiver='B', amount=1000, minute=0, channel='card',
++        city='Алматы', age=500):
++    return {'transaction_id': identifier, 'timestamp': (BASE + timedelta(minutes=minute)).isoformat(sep=' '),
++            'sender_account': sender, 'receiver_account': receiver, 'amount': amount, 'channel': channel,
++            'city': city, 'sender_account_age_days': age}
++
++
++def frame(rows):
++    return pd.DataFrame(rows)
++
++
++class CalibrationTests(unittest.TestCase):
++    def test_clean_file_does_not_reach_red(self):
++        engine = RiskEngine({'ml': {'n_estimators': 128, 'max_samples': 64}})
++        result = engine.score(boring(300), method='hybrid', explain=True)
++        self.assertLess(int(result.risk_score.max()), 70)
++        self.assertLess((result.ml_score >= 70).mean(), 0.05)
++
++    def test_legacy_quantile_calibration_is_still_available(self):
++        engine = RiskEngine({'ml': {'calibration': 'quantile', 'n_estimators': 128, 'max_samples': 64}})
++        result = engine.score(boring(300), method='isolation-forest', explain=True)
++        self.assertGreaterEqual((result.risk_score >= 70).mean(), 0.10)
++
++    def test_minute_precision_does_not_trigger_fixed_second(self):
++        data = pd.DataFrame([row(str(i), f'S{i}', 'H', 5000, i * 3, 'mobile') for i in range(12)])
++        data['timestamp'] = [f'2026-11-01 10:{i*4:02d}:00' for i in range(12)]
++        engine = RiskEngine()
++        output = engine.score(data, explain=True)
++        self.assertTrue((output.f08_fixed_second_channel == 0).all())
++        self.assertTrue(any('f08' in message for message in engine.last_meta['warnings']))
++
++    def test_small_batch_falls_back_to_rules(self):
++        engine = RiskEngine({'ml': {'n_estimators': 64, 'max_samples': 32}})
++        result = engine.score(boring(12), method='hybrid', explain=True)
++        self.assertTrue((result.ml_score == 0).all())
++        self.assertTrue((result.ml_reliable == 0).all())
++        self.assertTrue((result.risk_score == result.rule_score).all())
++        self.assertFalse(engine.last_meta['ml_reliable'])
++        self.assertTrue(engine.last_meta['warnings'])
++
++
++class ScoringTests(unittest.TestCase):
++    def test_one_signal_cannot_be_critical(self):
++        engine = RiskEngine()
++        data = frame([row('large', 'A', 'B', 4200000), row('small', 'X', 'Y', 1000, 60)])
++        output = engine.score(data, explain=True).set_index('transaction_id')
++        self.assertEqual(int(output.loc['large', 'risk_score']), 79)
++        self.assertEqual(output.loc['large', 'risk_level'], 'high')
++
++    def test_two_families_can_be_critical(self):
++        engine = RiskEngine()
++        data = frame([
++            row('a', 'A', 'B', 200000, 0, 'card', 'Алматы', 500),
++            row('b', 'B', 'C', 195000, 10, 'card', 'Астана', 12),
++            row('c', 'C', 'D', 190000, 20, 'atm', 'Шымкент', 10),
++        ])
++        output = engine.score(data, explain=True).set_index('transaction_id')
++        self.assertGreaterEqual(int(output.loc['b', 'families_fired']), 2)
++        self.assertGreaterEqual(int(output.loc['b', 'risk_score']), 80)
++
++    def test_group_caps_limit_correlated_flow(self):
++        engine = RiskEngine({'scoring': {'baseline_enabled': False}})
++        data = frame([row('x')])
++        features = pd.DataFrame([{name: FEATURE_CAPS[name] for name in FEATURE_NAMES}])
++        components = engine.rule_components(features, np.zeros(1))
++        limit = sum(engine.config['scoring']['group_caps'].values())
++        self.assertLessEqual(float(components['raw'][0]), limit)
++        self.assertGreater(float(components['adjustment'][0]), 0)
++        self.assertEqual(int(components['score'][0]), 100)
++        self.assertTrue(len(data) == 1)
++
++    def test_above_threshold_structuring_is_detected(self):
++        engine = RiskEngine()
++        data = frame([row('a', 'S', 'R', 102000, 0), row('b', 'S', 'R', 101500, 20),
++                     row('c', 'S', 'R', 103000, 40)])
++        output = engine.score(data, explain=True).set_index('transaction_id')
++        self.assertTrue((output.f07_threshold_structuring > 40).all())
++        self.assertTrue((output.f18_repeated_pair > 0).all())
++
++    def test_night_uses_requested_timezone(self):
++        engine = RiskEngine()
++        data = frame([row('night', 'A', 'B', 1000), row('day', 'X', 'Y', 1000, 600)])
++        data['timestamp'] = ['2026-11-01T02:00:00+05:00', '2026-11-01T12:00:00+05:00']
++        utc = engine.score(data, explain=True).set_index('transaction_id')
++        self.assertEqual(utc.loc['night', 'f02_night'], 0)
++        local = engine.score(data, explain=True, timezone='Asia/Almaty').set_index('transaction_id')
++        self.assertGreater(local.loc['night', 'f02_night'], 0)
++        self.assertEqual(local.loc['day', 'f02_night'], 0)
++
++    def test_config_rejects_unknown_groups(self):
++        with self.assertRaises(ValueError):
++            RiskEngine({'scoring': {'group_caps': {'amount': 10, 'bogus': 1}}})
++        with self.assertRaises(ValueError):
++            RiskEngine({'ml': {'calibration': 'magic'}})
++
++
++class MetadataTests(unittest.TestCase):
++    def test_warnings_explain_coarse_seconds(self):
++        data = frame([row(str(i), f'S{i}', 'H', 5000, i * 3, 'mobile') for i in range(12)])
++        data['timestamp'] = [f'2026-11-01 10:{i*4:02d}:00' for i in range(12)]
++        engine = RiskEngine()
++        engine.score(data, method='hybrid')
++        joined = ' '.join(engine.last_meta['warnings'])
++        self.assertIn('f08', joined)
++        self.assertIn('ML', joined)
++
++    def test_naive_timestamps_produce_a_warning(self):
++        engine = RiskEngine()
++        engine.score(frame([row('a'), row('b', minute=5)]), method='rules')
++        self.assertTrue(any('час' in message.lower() for message in engine.last_meta['warnings']))
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/backend/tests/test_risk_algorithm.py b/backend/tests/test_risk_algorithm.py
+index 0df67b5..4f476a4 100644
+--- a/backend/tests/test_risk_algorithm.py
++++ b/backend/tests/test_risk_algorithm.py
+@@ -47,8 +47,10 @@ class RulesTests(unittest.TestCase):
+         self.assertEqual(output.risk_level.tolist(), ['low', 'low'])
+         explained = self.engine.score(data, explain=True)
+         self.assertEqual(len(FEATURE_NAMES), 24)
+-        self.assertEqual(list(explained.columns[5:]), FEATURE_NAMES)
+-        self.assertEqual(len(explained.columns), 29)
++        self.assertEqual(list(explained.columns[7:]), FEATURE_NAMES)
++        self.assertEqual(len(explained.columns), 31)
++        self.assertIn('group_adjustment', explained.columns)
++        self.assertIn('families_fired', explained.columns)
+         self.assertEqual(list(self.engine.score(data, include_level=False).columns), ['transaction_id', 'risk_score'])
+ 
+     def test_timestamp_coincidence_and_weak_threshold(self):
+@@ -79,10 +81,15 @@ class RulesTests(unittest.TestCase):
+     def test_fixed_second_equal_incoming(self):
+         data = frame([row(str(i), f'S{i}', 'H', 5000, i * 3, 'mobile') for i in range(10)])
+         data['timestamp'] = [f'2026-11-01 10:{i*3:02d}:37' for i in range(10)]
++        # Decoy rows with other seconds, so a fixed second is actually unusual here.
++        decoys = frame([row(f'd{i}', f'D{i}', f'G{i}', 5000, 200 + i * 3, 'mobile') for i in range(30)])
++        decoys['timestamp'] = [f'2026-11-01 14:{i % 60:02d}:{(i * 7) % 60:02d}' for i in range(30)]
++        data = pd.concat([data, decoys], ignore_index=True)
+         output = indexed(self.engine.score(data, explain=True))
+-        self.assertTrue((output.f08_fixed_second_channel >= 30).all())
+-        self.assertTrue((output.f09_equal_incoming_amount >= 30).all())
+-        self.assertTrue((output.f06_incoming_diversity > 0).all())
++        pattern = output.loc[[str(i) for i in range(10)]]
++        self.assertTrue((pattern.f08_fixed_second_channel >= 30).all())
++        self.assertTrue((pattern.f09_equal_incoming_amount >= 30).all())
++        self.assertTrue((pattern.f06_incoming_diversity > 0).all())
+ 
+     def test_chain_and_contextual_timestamp(self):
+         data = frame([
+@@ -143,7 +150,9 @@ class RulesTests(unittest.TestCase):
+         output = indexed(self.engine.score(data, explain=True))
+         self.assertGreater(output.loc['large', 'f01_amount_anomaly'], 100)
+         self.assertGreater(output.loc['large', 'f22_short_sender_history'], 0)
+-        self.assertGreaterEqual(output.loc['large', 'risk_score'], 90)
++        # A single amount-only signal is capped by the corroboration ceiling.
++        self.assertEqual(output.loc['large', 'risk_score'], 79)
++        self.assertEqual(output.loc['large', 'risk_level'], 'high')
+         self.assertEqual(output.loc['small', 'f22_short_sender_history'], 0)
+         self.assertEqual(output.loc['small', 'risk_level'], 'low')
+ 
+@@ -224,7 +233,11 @@ class MLTests(unittest.TestCase):
+         second = engine.score(data, method='hybrid', explain=True)
+         pd.testing.assert_frame_equal(first, second)
+         self.assertTrue(first.risk_score.between(0, 100).all())
+-        self.assertTrue((first.risk_score == np.floor(0.65 * first.rule_score + 0.35 * first.ml_score + 0.5)).all())
++        # Two rows are below ml.min_rows: the ML half is off and the hybrid equals the rules.
++        self.assertTrue((first.ml_score == 0).all())
++        self.assertTrue((first.ml_reliable == 0).all())
++        self.assertTrue((first.risk_score == first.rule_score).all())
++        self.assertTrue(engine.last_meta['warnings'])
+         single = engine.score(data.iloc[[0]], method='isolation-forest')
+         self.assertEqual(single.risk_score.tolist(), [0])
+ 
+diff --git a/backend/tests/test_server.py b/backend/tests/test_server.py
+index 3978479..ebd4a32 100644
+--- a/backend/tests/test_server.py
++++ b/backend/tests/test_server.py
+@@ -15,8 +15,10 @@ class RiskIntegration(unittest.TestCase):
+         self.assertEqual(set(results), {row[0] for row in self.rows})
+         for item in results.values():
+             self.assertIn(item['score'], range(101))
+-            expected = int(0.65 * item['rules'] + 0.35 * item['ml'] + 0.5)
+-            self.assertEqual(item['score'], expected)
++            # The example file has fewer rows than ml.min_rows, so the ML half is off
++            # and the hybrid score falls back to the rules.
++            self.assertEqual(item['ml'], 0)
++            self.assertEqual(item['score'], item['rules'])
+             self.assertIn(item['ml'], range(101))
+             self.assertLessEqual(len(item['reasons']), 3)
+             self.assertIn(item['level'], ['Низкий','Средний','Высокий','Критический'])
+diff --git a/backend/tests/test_vercel.py b/backend/tests/test_vercel.py
+index 7ad29d0..8bb23a2 100644
+--- a/backend/tests/test_vercel.py
++++ b/backend/tests/test_vercel.py
+@@ -22,7 +22,7 @@ class FunctionTests(unittest.TestCase):
+         fn.headers['Origin'] = origin
+         fn.rfile = io.BytesIO(body)
+         result = []
+-        fn.reply = lambda status, data: result.extend([status, data])
++        fn.reply = lambda status, data, mime='application/json', headers=None: result.extend([status, data])
+         fn.do_POST()
+         return result
+ 
+diff --git a/docs/risk_algorithm.md b/docs/risk_algorithm.md
+index 44dc82d..d77f111 100644
+--- a/docs/risk_algorithm.md
++++ b/docs/risk_algorithm.md
+@@ -1,4 +1,23 @@
+-# Алгоритм оценки риска транзакций — 1.0.0
++# Алгоритм оценки риска транзакций — 1.1.0
++
++## 0. Что изменилось в 1.1.0
++
++Версия 1.0.0 всегда помечала около 16% любого файла (квантиль 0.84 → 70 баллов), поэтому «чистый» файл тоже получал красные строки, а один крупный легальный перевод доходил до `critical`. Исправления:
++
++| Было | Стало |
++|---|---|
++| Квантильная калибровка ML: ~16% файла ≥70 при любом составе | Абсолютные якоря по `-score_samples` (0.45 → 0, 0.76 → 100): чистый файл остаётся низким, доля флагов не фиксирована |
++| Файлы до 20 строк: min–max, одна строка всегда 100 | ML отключается (`ml.min_rows`, по умолчанию 20); гибрид считается по правилам, в ответе есть предупреждение |
++| ML-оценка снижала строки, где правила уже высоки | Гибрид `max(rule, 0.65·rule + 0.35·ml)` — модель может поднять, но не понизить; `ml.hybrid_mode='blend'` возвращает старое поведение |
++| Один признак мог дать 97 баллов | Семейные лимиты `scoring.group_caps` + потолок `single_signal_max_score=79`, если сработало меньше двух семейств |
++| `f08` ловил обрезанные до минут отметки времени | Сила `f08` считается по превышению доли секунды над остальным файлом (lift); при `:00` во всех строках признак равен нулю |
++| `f07` видел только суммы **ниже** порога | Симметричная полоса: `threshold_upper_tolerance` (по умолчанию 3%) |
++| `f24` мог срабатывать на одинаковых отметках времени | Отключается, если более половины строк имеют одно и то же время |
++| Ночные часы в веб-версии считались в UTC | `SECUSAFE_TIMEZONE` (например, `Asia/Almaty`) и параметр `timezone` в API |
++| Цепочки перебирались DFS от каждой строки, окна хранились все | Обход только от корней DAG с бюджетом `max_chain_paths`/`max_cycles`, окна только растущие и с лимитом `max_window_rows` |
++| Один POST ≤4 МиБ | Фронтенд режет файл на части ≤3 МиБ и объединяет результат |
++| Нет ограничения частоты запросов | `SECUSAFE_RATE_LIMIT` (по умолчанию 60 запросов в минуту на адрес) |
++| Предупреждения о качестве данных не показывались | `X-Secusafe-Warnings` в ответе, строка предупреждений в интерфейсе и в stderr CLI |
+ 
+ Самостоятельный Python-алгоритм: принимает CSV со **всеми транзакциями**, возвращает одну строку на каждый `transaction_id`, целочисленный `risk_score` от 0 до 100 и `risk_level`. Учитывает **24 признака**, включая временные, поведенческие и сетевые. В режиме `--explain` выводит также вклад каждого признака. Путь к исходному файлу не зашит в код; старые результаты не используются. При подготовке комплекта они не изменялись.
+ 
+@@ -79,8 +98,8 @@ python analysis/risk_algorithm.py transactions.csv -o hybrid.csv --method hybrid
+ |---|---|
+ | По умолчанию | `transaction_id,risk_score,risk_level` |
+ | `--no-level` | `transaction_id,risk_score`; `--explain` всё равно добавляет уровень |
+-| `--explain` + `rules` | Базовые 3 колонки, `raw_rule_score`, `baseline`, затем 24 вклада `f01_...`–`f24_...` (всего 29) |
+-| `--explain` + `isolation-forest` или `hybrid` | Те же колонки, плюс `rule_score`, `ml_score`, `isolation_forest_anomaly` перед признаками (всего 32) |
++| `--explain` + `rules` | Базовые 3 колонки, `raw_rule_score`, `baseline`, `group_adjustment`, `families_fired`, затем 24 вклада `f01_...`–`f24_...` (всего 31) |
++| `--explain` + `isolation-forest` или `hybrid` | Те же колонки, плюс `rule_score`, `ml_score`, `ml_reliable`, `isolation_forest_anomaly` перед признаками (всего 35) |
+ 
+ - `risk_score`: целое число 0–100. `risk_level` вычисляется по **итоговому** `risk_score`.
+ - `raw_rule_score`: сырой итог правил **после** пользовательских множителей, до преобразования в шкалу 0–100; может превышать 100.
+@@ -105,14 +124,17 @@ python analysis/risk_algorithm.py transactions.csv -o hybrid.csv --method hybrid
+ ### `rules` — по умолчанию
+ 
+ 1. Для каждой строки рассчитываются 24 признака. Сетевые признаки используют связи по счетам и времени в пределах переданного файла; исходный порядок не влияет на вычисление.
+-2. Каждый признак ограничен своим верхним пределом (см. таблицу), затем умножается на `feature_multipliers`. Вклады суммируются с `baseline`.
+-3. До `saturation_start=70` итог равен сумме; выше применяется насыщение, чтобы несколько сильных сигналов не давали бесконечный результат:
++2. Каждый признак ограничен своим верхним пределом (см. таблицу), затем умножается на `feature_multipliers`.
++3. Вклады складываются не подряд, а по семействам: `amount` (f01, f07, f17, f22), `timing` (f02, f08, f18, f19, f24), `coordination` (f03, f06, f09, f10, f11, f23), `network` (f04, f05, f12, f13, f14, f15, f16, f20, f21). Сумма каждого семейства ограничена `scoring.group_caps` (120 / 45 / 85 / 115), поэтому коррелированные признаки одного и того же потока не накапливаются.
++4. До `saturation_start=70` итог равен сумме; выше применяется насыщение, чтобы несколько сильных сигналов не давали бесконечный результат:
+ 
+ ```text
+-raw = baseline + сумма(вкладов признаков)
++raw = baseline + Σ min(вклад_семейства, group_cap)
+ если raw <= 70: score = raw
+ если 70 < raw < 220: score = 70 + 30 * (1 - exp(-(raw - 70) / 42))
+ если raw >= 220: score = 100
++если сработало меньше corroboration_min_families семейств (по умолчанию 2):
++    score = min(score, single_signal_max_score)      # по умолчанию 79
+ risk_score = min(100, max(0, floor(score + 0.5)))
+ ```
+ 
+@@ -122,17 +144,19 @@ risk_score = min(100, max(0, floor(score + 0.5)))
+ 
+ Наблюдает аномалии относительно **текущего файла**, без размеченных меток. Вход модели: все 24 признака (нормированы на их верхние пределы), 5 дополнительных представлений суммы/относительной суммы/ночи и 2 счётчика групп признаков (координация и сеть). По умолчанию 1 000 деревьев, `max_samples=128` (для маленького файла ограничивается числом строк), `contamination='auto'`, `random_state=42`.
+ 
+-Калибровка для файлов от 20 строк: квантили 0, 0.50, 0.75, 0.80, 0.83, 0.84, 0.85, 0.90, 0.95, 0.99, 1 соответствуют 0, 3, 10, 15, 20, 70, 75, 80, 88, 97, 100; между ними — линейная интерполяция. При одинаковых аномалиях используется более низкая привязка; если все значения одинаковы, всем ставится 0. Для файлов до 19 строк используется min–max; при одной строке или полном равенстве — 0. Поэтому маленький файл не подходит для содержательной оценки аномальности.
++Калибровка по умолчанию (`ml.calibration='absolute'`) — абсолютные якоря по `-score_samples`: 0.45 → 0, 0.55 → 20, 0.62 → 50, 0.68 → 75, 0.72 → 90, 0.76 → 100, между ними линейная интерполяция. Типичное значение для обычной строки — около 0.5, поэтому чистый файл остаётся ниже 50, а доля строк ≥70 больше не фиксирована (как в 1.0.0).
++
++Старое поведение доступно: `ml.calibration='quantile'` (квантили 0.84 → 70) и `ml.calibration='zscore'` (медиана/MAD, `ml.z_anchors`). При полном равенстве аномалий всем ставится 0. Если строк меньше `ml.min_rows` (по умолчанию 20), ML отключается, `ml_score=0`, а гибрид считается по правилам — в ответе появляется предупреждение.
+ 
+-Модель относительна к батчу: одна и та же операция может получить другую оценку в другом наборе. `feature_multipliers` в ML не применяются: модель использует признаки до пользовательских множителей, затем нормирует их на пределы; множители влияют только на правила и объяснения. Для воспроизводимости фиксируйте `--seed`, версию зависимостей и состав файла. Для правил `scikit-learn` не нужен; для ML-режимов он обязателен.
++Модель по-прежнему относительна к батчу: смена состава файла немного меняет оценку, хотя абсолютные якоря делают её существенно стабильнее, чем квантили. `feature_multipliers` в ML не применяются: модель использует признаки до пользовательских множителей, затем нормирует их на пределы; множители влияют только на правила и объяснения. Для воспроизводимости фиксируйте `--seed`, версию зависимостей и состав файла. Для правил `scikit-learn` не нужен; для ML-режимов он обязателен.
+ 
+ ### `hybrid`
+ 
+-`risk_score = round_half_up(0.65 * rule_score + 0.35 * ml_score)`. Вес правил настраивается в `ml.hybrid_rule_weight`. В `--explain` доступны обе составляющие. Если нужен предсказуемый результат, не зависящий от состава батча в части оценки аномальности, используйте `rules`.
++По умолчанию (`ml.hybrid_mode='max'`): `risk_score = round_half_up(max(rule_score, 0.65 * rule_score + 0.35 * ml_score))`. Модель может поднять строку, но нулевая ML-оценка не понижает строку, которую правила уже считают подозрительной. Вес настраивается в `ml.hybrid_rule_weight`, старое смешивание возвращается через `ml.hybrid_mode='blend'`. Если строк меньше `ml.min_rows`, гибрид равен `rule_score`. В `--explain` доступны обе составляющие и `ml_reliable`.
+ 
+ ## 5. Все 24 признака
+ 
+-Пределы ниже — верхние границы **сырого вклада** по умолчанию, до пользовательского множителя. «Слабый» означает, что один такой сигнал не должен сам по себе создавать высокий риск; суммы и сочетания сигналов всё равно могут повысить итог.
++Пределы ниже — верхние границы **сырого вклада** по умолчанию, до пользовательского множителя и до семейного лимита. «Слабый» означает, что один такой сигнал не должен сам по себе создавать высокий риск; суммы и сочетания сигналов всё равно могут повысить итог, но не выше потолка одного семейства.
+ 
+ | № | Имя в CSV | Что учитывается | Предел |
+ |---:|---|---|---:|
+@@ -142,8 +166,8 @@ risk_score = min(100, max(0, floor(score + 0.5)))
+ | 4 | `f04_new_account_transit` | Транзит через молодой счёт (возраст ≤30 дней), если доступен возраст отправителя; для получателя возраст оценивается по ближайшей исходящей операции в пределах 14 дней. | 18 |
+ | 5 | `f05_transit` | Прямой перевод сходной суммы через счёт (по умолчанию 20 000+, диапазон отношения 0.75–1.08, до 360 минут; крайние значения дополнительно фильтруются по качеству) либо совокупный вход и почти полный исходящий перевод. | 50 |
+ | 6 | `f06_incoming_diversity` | Разные отправители в окно 48 часов; обычные месячные hubs ослаблены. Сильнее при фиксированной секунде/канале, равных входящих, большой сумме или плотности. | 26 |
+-| 7 | `f07_threshold_structuring` | Близость к круглым порогам 50 000, 100 000, 200 000, 500 000 и 1 000 000; одиночная близость слаба. Серия ≥3 близких сумм одной направленной пары за 24 часа усиливает сигнал. | 55 |
+-| 8 | `f08_fixed_second_channel` | Повтор одной и той же секунды и канала в операциях одного счёта: по умолчанию ≥8 и ≥80% операций. Не глобальное совпадение времени. | 42 |
++| 7 | `f07_threshold_structuring` | Близость к круглым порогам 50 000, 100 000, 200 000, 500 000 и 1 000 000 с обеих сторон (6% снизу, 3% сверху); одиночная близость слаба. Серия ≥3 близких сумм одной направленной пары за 24 часа усиливает сигнал. | 55 |
++| 8 | `f08_fixed_second_channel` | Повтор одной и той же секунды и канала в операциях одного счёта: ≥8 и ≥80% операций **и** превышение доли этой секунды над остальным файлом не меньше `fixed_second_lift_min` (0.5). Если секунды обрезаны до `:00`, признак равен нулю. | 42 |
+ | 9 | `f09_equal_incoming_amount` | Одинаковые входящие суммы от ≥4 разных отправителей за 48 часов; оценивается разнообразие и плотность. | 52 |
+ | 10 | `f10_fan_out` | Веер исходящих от одного отправителя к ≥3 разным получателям в коротком окне. | 34 |
+ | 11 | `f11_homogeneous_channel` | Однородный канал в уже аномальной серии, веере или входящем потоке; сам по себе не увеличивает риск. | 10 |
+@@ -159,7 +183,7 @@ risk_score = min(100, max(0, floor(score + 0.5)))
+ | 21 | `f21_atm_terminal` | Крупный ATM на конце цепочки/цикла или после транзита; ATM сам по себе не является доказательством. | 16 |
+ | 22 | `f22_short_sender_history` | Короткая история отправителя в файле (≤3 исходящих) при крупной операции; для мелких сумм не применяется. | 11 |
+ | 23 | `f23_sender_concentration` | Концентрация входящих на одном отправителе (≥3 и ≥60% входящих); слабый сигнал. | 4 |
+-| 24 | `f24_timestamp_coincidence` | Точное совпадение времени между разными строками, **только если есть общий счёт и одна из строк принадлежит к цепочке, циклу, split или merge**. Максимум 1; одно совпадение времени не повышает риск. | 1 |
++| 24 | `f24_timestamp_coincidence` | Точное совпадение времени между разными строками, **только если есть общий счёт и одна из строк принадлежит к цепочке, циклу, split или merge**. Отключается, если более половины строк имеют одинаковое время. Максимум 1; одно совпадение времени не повышает риск. | 1 |
+ 
+ `f24` может быть нулевым для всего исходного файла — это нормально. Нет отдельного правила межсчётной координации и нет повышения риска за близкие суммы/время у разных счетов. Для `T000222`/`T000224` на исходном CSV правила дали `7/4` (`low/low`): у `T000222` есть только слабый `f06=2.9627`, у `T000224` — только базовый вклад. Совпадение не считается доказательством фрода и не добавляет отдельного риска.
+ 
+@@ -169,9 +193,10 @@ risk_score = min(100, max(0, floor(score + 0.5)))
+ 
+ - `thresholds`: суммы, окна, минимальные количества, пороги, ночные часы, отношения транзита. Ночной диапазон может пересекать полночь (например, `22`–`4`).
+ - `feature_multipliers`: множители признаков; `0` отключает вклад в правилах, `1` — по умолчанию. Неизвестные имена — ошибка.
+-- `scoring`: `baseline_enabled`, `saturation_start`, `saturation_scale`, `max_raw_for_100`.
++- `scoring`: `baseline_enabled`, `saturation_start`, `saturation_scale`, `max_raw_for_100`, `group_caps`, `corroboration_min_families`, `corroboration_min_points`, `single_signal_max_score`.
+ - `levels`: список `{ "max": N, "name": "..." }`; верхние границы строго возрастают и заканчиваются на 100.
+-- `ml`: `n_estimators`, `max_samples`, `random_state`, `contamination`, `hybrid_rule_weight`.
++- `ml`: `n_estimators`, `max_samples`, `random_state`, `contamination` (не влияет на `score_samples`), `hybrid_rule_weight`, `hybrid_mode`, `calibration`, `anomaly_anchors`, `z_anchors`, `min_rows`.
++- `thresholds`: добавлены `max_window_rows` (200), `max_chain_paths` (20 000), `max_cycles` (5 000), `threshold_upper_tolerance` (0.03), `fixed_second_lift_min` (0.5).
+ 
+ Полные значения по умолчанию находятся в `DEFAULT_CONFIG` в `risk_algorithm.py`. Пример изменения:
+ 
+@@ -190,9 +215,12 @@ from analysis import RiskEngine, load_transactions
+ 
+ frame = load_transactions('/путь/к/transactions.csv', timezone='Asia/Almaty')
+ engine = RiskEngine()
+-result = engine.score(frame)                       # ID, score, level
+-explained = engine.score(frame, explain=True)      # + 24 вклада
+-hybrid = engine.score(frame, method='hybrid')      # нужен scikit-learn
++result = engine.score(frame)                                  # ID, score, level
++explained = engine.score(frame, explain=True)                 # + 24 вклада
++hybrid = engine.score(frame, method='hybrid')                 # нужен scikit-learn
++local = engine.score(frame, method='hybrid', timezone='Asia/Almaty')
++engine.last_meta                                              # warnings, rows, ml_reliable
++analysis, meta = analyze_records(records, timezone='Asia/Almaty')
+ features, baseline, details = engine.extract_features(frame)
+ ```
+ 
+@@ -205,9 +233,9 @@ python -m unittest discover -s tests -v
+ python -m py_compile analysis/risk_algorithm.py
+ ```
+ 
+-В комплекте 16 тестов: порядок и уровни, все 24 признака, слабое совпадение времени, пороговые серии, веер, фиксированная секунда, равные входящие, цепочка/цикл, split/merge, накопление, концентрация, смена города, короткая история, конфигурация, часовые пояса, CSV/CLI и ML.
++В комплекте 34 теста (`tests/test_fixes.py` — регрессии по калибровке, потолку одного сигнала, часовому поясу и грубым отметкам времени): порядок и уровни, все 24 признака, слабое совпадение времени, пороговые серии, веер, фиксированная секунда, равные входящие, цепочка/цикл, split/merge, накопление, концентрация, смена города, короткая история, конфигурация, часовые пояса, CSV/CLI и ML.
+ 
+-На исходном CSV проверено: **1 000 строк**, исходный порядок ID, уникальность, оценки в диапазоне 0–100, наличие уровней и 24 вкладов. В режиме `rules`: `low=836`, `medium=2`, `high=39`, `critical=123`. Это распределение эвристической модели, не оценка доли мошенничества.
++На исходном CSV проверено: **1 000 строк**, исходный порядок ID, уникальность, оценки в диапазоне 0–100, наличие уровней и 24 вкладов. В режиме `rules`: `low=836`, `medium=5`, `high=44`, `critical=115`; в режиме `hybrid` (приложение): `low=836`, `medium=5`, `high=44`, `critical=115`, `≥70` — 149 строк. Это распределение эвристической модели, не оценка доли мошенничества.
+ 
+ Ограничения:
+ 
+diff --git a/frontend/src/pages/upload.js b/frontend/src/pages/upload.js
+index 1e11a50..f92f047 100644
+--- a/frontend/src/pages/upload.js
++++ b/frontend/src/pages/upload.js
+@@ -89,7 +89,7 @@ async function load(files) {
+       if (key.startsWith('secusafe.view:') || key.startsWith('secusafe.last:')) sessionStorage.removeItem(key)
+     }
+     display(batch)
+-    statusText.textContent = ''
++    statusText.textContent = batch.warnings?.length ? batch.warnings.join(' ') : ''
+   } catch (error) {
+     if (request !== revision) return
+     report.hidden = !sessionStorage.getItem('secusafe.batch')
+diff --git a/frontend/src/services/analysis.js b/frontend/src/services/analysis.js
+index 423fbc4..1caeddd 100644
+--- a/frontend/src/services/analysis.js
++++ b/frontend/src/services/analysis.js
+@@ -1,30 +1,73 @@
+-async function scoreBatch(batch) {
++// Vercel accepts ~4 MiB per request, so large files are sent in several chunks.
++const CHUNK_BYTES = 3 * 1024 * 1024
++
++
++function splitRecords(records) {
++  const chunks = []
++  let current = []
++  let size = 2
++  for (const row of records) {
++    const width = JSON.stringify(row.slice(0, 8)).length + 1
++    if (current.length && size + width > CHUNK_BYTES) {
++      chunks.push(current)
++      current = []
++      size = 2
++    }
++    current.push(row)
++    size += width
++  }
++  if (current.length) chunks.push(current)
++  return chunks
++}
++
++
++async function requestRisk(records) {
+   const response = await fetch('/api/risk', {
+     method:'POST',
+     headers:{'Content-Type':'application/json'},
+-    body:JSON.stringify(batch.records.map(row => row.slice(0,8)))
++    body:JSON.stringify(records.map(row => row.slice(0,8)))
+   })
+   if (response.status === 413) throw Error('Слишком большой файл для анализа. Уменьшите объём данных.')
++  if (response.status === 429) throw Error('Слишком много запросов. Подождите минуту и повторите.')
+   if (!response.headers.get('content-type')?.includes('application/json')) throw Error('Сервис анализа временно недоступен.')
+   const analysis = await response.json()
+   if (!response.ok) throw Error(analysis.error || 'Не удалось рассчитать риск.')
++  let warnings = []
++  const encoded = response.headers.get('X-Secusafe-Warnings')
++  if (encoded) {
++    try { warnings = JSON.parse(decodeURIComponent(encoded)) } catch { warnings = [] }
++  }
++  return {analysis, warnings}
++}
++
++
++async function scoreBatch(batch) {
++  const analysis = Object.create(null)
++  const warnings = new Set()
++  for (const chunk of splitRecords(batch.records)) {
++    const part = await requestRisk(chunk)
++    Object.assign(analysis, part.analysis)
++    part.warnings.forEach(message => warnings.add(message))
++  }
+   const maxima = Object.create(null)
+   for (const row of batch.records) {
+-    const score = analysis[row[0]].score
+-    row[8] = score
+-    for (const id of [row[2], row[3]]) maxima[id] = Math.max(maxima[id] ?? 0, score)
++    const entry = analysis[row[0]]
++    if (!entry || !Number.isInteger(entry.score)) throw Error('Сервис вернул неполный результат. Повторите загрузку.')
++    if (!Number.isInteger(entry.ml)) throw Error('Перезапустите сервер Secusafe для расчёта ML.')
++    row[8] = entry.score
++    for (const id of [row[2], row[3]]) maxima[id] = Math.max(maxima[id] ?? 0, entry.score)
+   }
+-  if (!Number.isInteger(analysis[batch.records[0][0]].ml)) throw Error('Перезапустите сервер Secusafe для расчёта ML.')
+   batch.method = 'hybrid'
+   batch.analysis = analysis
+   batch.accountRisks = maxima
++  batch.warnings = [...warnings]
+ }
+ 
+ 
+ function prepareExport(download, records) {
+   const lines = ['transaction_id,risk_score']
+   for (const row of records) {
+-    const id = /[",\r\n]/.test(row[0]) ? '"' + row[0].replaceAll('"','""') + '"' : row[0]
++    const id = /[\",\r\n]/.test(row[0]) ? '"' + row[0].replaceAll('"','""') + '"' : row[0]
+     lines.push(id + ',' + row[8])
+   }
+   if (download.href) URL.revokeObjectURL(download.href)
+diff --git a/results.csv b/results.csv
+index 8f458a7..f6f8aa6 100644
+--- a/results.csv
++++ b/results.csv
+@@ -1,1001 +1,1001 @@
+ transaction_id,risk_score
+-T000001,19
+-T000002,14
+-T000003,2
+-T000004,2
+-T000005,1
+-T000006,1
+-T000007,7
+-T000008,6
+-T000009,1
+-T000010,1
+-T000011,1
+-T000012,3
+-T000013,2
+-T000014,4
+-T000015,6
+-T000016,4
+-T000017,6
+-T000018,2
+-T000019,2
+-T000020,2
+-T000021,9
+-T000022,7
+-T000023,10
+-T000024,2
+-T000025,1
+-T000026,2
+-T000027,7
+-T000028,2
+-T000029,5
+-T000030,1
+-T000031,1
+-T000032,2
+-T000033,12
+-T000034,1
+-T000035,5
+-T000036,1
+-T000037,4
+-T000038,2
+-T000039,2
+-T000040,1
+-T000041,5
+-T000042,6
+-T000043,4
+-T000044,1
+-T000045,5
+-T000046,2
+-T000047,1
+-T000048,12
+-T000049,2
+-T000050,5
+-T000051,1
+-T000052,6
+-T000053,1
+-T000054,2
+-T000055,5
+-T000056,5
+-T000057,1
+-T000058,1
+-T000059,8
+-T000060,2
+-T000061,2
+-T000062,5
+-T000063,5
+-T000064,4
+-T000065,1
+-T000066,4
+-T000067,2
+-T000068,3
+-T000069,5
+-T000070,3
+-T000071,13
+-T000072,5
+-T000073,13
+-T000074,1
+-T000075,1
+-T000076,6
+-T000077,4
+-T000078,1
+-T000079,2
+-T000080,3
+-T000081,2
+-T000082,2
+-T000083,1
+-T000084,11
+-T000085,6
+-T000086,2
+-T000087,7
+-T000088,6
+-T000089,5
+-T000090,2
+-T000091,3
+-T000092,1
+-T000093,21
+-T000094,1
+-T000095,8
+-T000096,3
+-T000097,83
+-T000098,84
+-T000099,89
+-T000100,86
+-T000101,83
+-T000102,85
+-T000103,87
+-T000104,2
+-T000105,84
+-T000106,86
+-T000107,83
++T000001,12
++T000002,8
++T000003,0
++T000004,0
++T000005,0
++T000006,0
++T000007,2
++T000008,1
++T000009,0
++T000010,0
++T000011,0
++T000012,0
++T000013,0
++T000014,0
++T000015,4
++T000016,2
++T000017,4
++T000018,0
++T000019,0
++T000020,0
++T000021,6
++T000022,4
++T000023,5
++T000024,0
++T000025,0
++T000026,0
++T000027,3
++T000028,0
++T000029,2
++T000030,0
++T000031,0
++T000032,0
++T000033,10
++T000034,0
++T000035,4
++T000036,0
++T000037,0
++T000038,0
++T000039,0
++T000040,0
++T000041,2
++T000042,4
++T000043,0
++T000044,0
++T000045,4
++T000046,0
++T000047,0
++T000048,7
++T000049,0
++T000050,4
++T000051,0
++T000052,3
++T000053,0
++T000054,0
++T000055,2
++T000056,4
++T000057,0
++T000058,0
++T000059,4
++T000060,0
++T000061,0
++T000062,2
++T000063,2
++T000064,3
++T000065,0
++T000066,2
++T000067,0
++T000068,0
++T000069,3
++T000070,0
++T000071,8
++T000072,4
++T000073,9
++T000074,0
++T000075,0
++T000076,3
++T000077,0
++T000078,0
++T000079,0
++T000080,0
++T000081,0
++T000082,0
++T000083,0
++T000084,7
++T000085,4
++T000086,0
++T000087,5
++T000088,4
++T000089,4
++T000090,0
++T000091,0
++T000092,0
++T000093,10
++T000094,0
++T000095,5
++T000096,1
++T000097,85
++T000098,86
++T000099,90
++T000100,89
++T000101,85
++T000102,87
++T000103,89
++T000104,0
++T000105,86
++T000106,88
++T000107,85
+ T000108,82
+-T000109,85
+-T000110,84
+-T000111,86
+-T000112,87
++T000109,87
++T000110,87
++T000111,88
++T000112,89
+ T000113,82
+-T000114,5
+-T000115,5
+-T000116,1
+-T000117,4
+-T000118,6
+-T000119,6
+-T000120,11
+-T000121,6
+-T000122,2
+-T000123,5
+-T000124,2
+-T000125,1
+-T000126,2
+-T000127,8
+-T000128,1
+-T000129,2
+-T000130,6
+-T000131,4
+-T000132,7
+-T000133,2
+-T000134,1
+-T000135,2
+-T000136,3
+-T000137,6
+-T000138,5
+-T000139,1
+-T000140,7
+-T000141,2
+-T000142,85
+-T000143,85
+-T000144,11
+-T000145,6
+-T000146,85
+-T000147,1
+-T000148,85
+-T000149,12
+-T000150,1
+-T000151,85
+-T000152,85
+-T000153,1
+-T000154,1
+-T000155,7
+-T000156,2
+-T000157,6
+-T000158,1
+-T000159,13
+-T000160,13
+-T000161,4
+-T000162,2
+-T000163,2
+-T000164,10
+-T000165,1
+-T000166,7
+-T000167,4
+-T000168,2
+-T000169,1
+-T000170,6
+-T000171,2
+-T000172,3
+-T000173,2
+-T000174,2
+-T000175,7
+-T000176,1
+-T000177,2
+-T000178,22
+-T000179,1
+-T000180,7
+-T000181,22
+-T000182,1
+-T000183,4
+-T000184,2
+-T000185,4
+-T000186,12
+-T000187,10
+-T000188,5
+-T000189,2
+-T000190,2
+-T000191,9
+-T000192,11
+-T000193,2
+-T000194,1
+-T000195,2
+-T000196,1
+-T000197,2
+-T000198,2
+-T000199,3
+-T000200,1
+-T000201,2
+-T000202,5
+-T000203,1
+-T000204,1
+-T000205,2
+-T000206,1
+-T000207,2
+-T000208,1
+-T000209,1
+-T000210,2
+-T000211,1
+-T000212,75
+-T000213,82
+-T000214,82
+-T000215,75
+-T000216,83
+-T000217,4
+-T000218,1
+-T000219,1
+-T000220,1
+-T000221,5
+-T000222,6
+-T000223,1
+-T000224,3
+-T000225,1
+-T000226,2
+-T000227,10
+-T000228,1
+-T000229,1
+-T000230,1
+-T000231,1
+-T000232,1
+-T000233,20
+-T000234,1
+-T000235,1
+-T000236,6
+-T000237,1
+-T000238,6
+-T000239,4
+-T000240,2
+-T000241,3
+-T000242,1
+-T000243,4
+-T000244,3
+-T000245,1
+-T000246,1
+-T000247,3
+-T000248,2
+-T000249,1
+-T000250,14
+-T000251,1
+-T000252,1
+-T000253,83
+-T000254,5
+-T000255,83
+-T000256,90
++T000114,3
++T000115,4
++T000116,0
++T000117,2
++T000118,4
++T000119,4
++T000120,6
++T000121,4
++T000122,0
++T000123,2
++T000124,0
++T000125,0
++T000126,0
++T000127,5
++T000128,0
++T000129,0
++T000130,4
++T000131,0
++T000132,4
++T000133,0
++T000134,0
++T000135,0
++T000136,0
++T000137,3
++T000138,2
++T000139,0
++T000140,4
++T000141,0
++T000142,82
++T000143,82
++T000144,6
++T000145,4
++T000146,82
++T000147,0
++T000148,82
++T000149,7
++T000150,0
++T000151,82
++T000152,82
++T000153,0
++T000154,0
++T000155,5
++T000156,0
++T000157,1
++T000158,0
++T000159,8
++T000160,8
++T000161,2
++T000162,0
++T000163,0
++T000164,7
++T000165,0
++T000166,5
++T000167,2
++T000168,0
++T000169,0
++T000170,5
++T000171,0
++T000172,0
++T000173,0
++T000174,0
++T000175,5
++T000176,0
++T000177,0
++T000178,24
++T000179,0
++T000180,4
++T000181,23
++T000182,0
++T000183,2
++T000184,0
++T000185,0
++T000186,10
++T000187,7
++T000188,2
++T000189,0
++T000190,0
++T000191,7
++T000192,8
++T000193,0
++T000194,0
++T000195,0
++T000196,0
++T000197,0
++T000198,0
++T000199,0
++T000200,0
++T000201,0
++T000202,2
++T000203,0
++T000204,0
++T000205,0
++T000206,0
++T000207,0
++T000208,0
++T000209,0
++T000210,0
++T000211,0
++T000212,66
++T000213,76
++T000214,75
++T000215,65
++T000216,77
++T000217,2
++T000218,0
++T000219,0
++T000220,0
++T000221,3
++T000222,3
++T000223,0
++T000224,0
++T000225,0
++T000226,0
++T000227,6
++T000228,0
++T000229,0
++T000230,0
++T000231,0
++T000232,0
++T000233,19
++T000234,0
++T000235,0
++T000236,4
++T000237,0
++T000238,2
++T000239,2
++T000240,0
++T000241,0
++T000242,0
++T000243,2
++T000244,0
++T000245,0
++T000246,0
++T000247,0
++T000248,0
++T000249,0
++T000250,8
++T000251,0
++T000252,0
++T000253,86
++T000254,2
++T000255,86
++T000256,91
+ T000257,91
+-T000258,87
++T000258,88
+ T000259,87
+ T000260,83
+ T000261,83
+-T000262,1
+-T000263,87
+-T000264,85
+-T000265,89
+-T000266,86
+-T000267,86
+-T000268,85
+-T000269,86
+-T000270,87
+-T000271,1
+-T000272,3
+-T000273,1
++T000262,0
++T000263,89
++T000264,87
++T000265,90
++T000266,88
++T000267,88
++T000268,87
++T000269,88
++T000270,89
++T000271,0
++T000272,0
++T000273,0
+ T000274,84
+-T000275,1
+-T000276,2
+-T000277,96
+-T000278,6
+-T000279,12
+-T000280,1
+-T000281,2
+-T000282,1
+-T000283,5
+-T000284,2
+-T000285,8
+-T000286,10
+-T000287,6
+-T000288,6
+-T000289,1
+-T000290,80
+-T000291,79
++T000275,0
++T000276,0
++T000277,79
++T000278,4
++T000279,9
++T000280,0
++T000281,0
++T000282,0
++T000283,2
++T000284,0
++T000285,5
++T000286,5
++T000287,3
++T000288,2
++T000289,0
++T000290,79
++T000291,78
+ T000292,80
+-T000293,1
+-T000294,87
+-T000295,13
++T000293,0
++T000294,81
++T000295,8
+ T000296,81
+-T000297,1
+-T000298,6
+-T000299,10
+-T000300,2
++T000297,0
++T000298,4
++T000299,6
++T000300,0
+ T000301,84
+-T000302,1
+-T000303,4
++T000302,0
++T000303,0
+ T000304,82
+-T000305,6
+-T000306,83
+-T000307,3
+-T000308,79
+-T000309,5
+-T000310,2
+-T000311,81
+-T000312,6
+-T000313,1
+-T000314,1
+-T000315,65
+-T000316,8
+-T000317,6
+-T000318,1
++T000305,3
++T000306,82
++T000307,0
++T000308,77
++T000309,2
++T000310,0
++T000311,80
++T000312,4
++T000313,0
++T000314,0
++T000315,59
++T000316,4
++T000317,4
++T000318,0
+ T000319,91
+-T000320,4
+-T000321,1
+-T000322,3
+-T000323,9
+-T000324,1
+-T000325,1
+-T000326,7
+-T000327,1
+-T000328,1
+-T000329,4
+-T000330,1
+-T000331,3
+-T000332,6
+-T000333,8
+-T000334,4
+-T000335,1
+-T000336,1
+-T000337,7
+-T000338,7
+-T000339,2
+-T000340,1
+-T000341,6
+-T000342,1
+-T000343,3
+-T000344,1
+-T000345,6
+-T000346,13
+-T000347,1
+-T000348,2
+-T000349,4
+-T000350,1
+-T000351,9
+-T000352,2
+-T000353,1
+-T000354,2
+-T000355,6
+-T000356,3
+-T000357,93
+-T000358,1
+-T000359,1
+-T000360,1
+-T000361,6
+-T000362,12
+-T000363,1
+-T000364,10
+-T000365,69
+-T000366,1
+-T000367,90
+-T000368,1
+-T000369,6
+-T000370,1
+-T000371,3
+-T000372,1
+-T000373,1
+-T000374,1
+-T000375,1
+-T000376,3
+-T000377,1
+-T000378,1
+-T000379,2
+-T000380,93
+-T000381,91
+-T000382,1
++T000320,2
++T000321,0
++T000322,0
++T000323,6
++T000324,0
++T000325,0
++T000326,4
++T000327,0
++T000328,0
++T000329,2
++T000330,0
++T000331,0
++T000332,3
++T000333,6
++T000334,0
++T000335,0
++T000336,0
++T000337,4
++T000338,3
++T000339,0
++T000340,0
++T000341,3
++T000342,0
++T000343,0
++T000344,0
++T000345,4
++T000346,9
++T000347,0
++T000348,0
++T000349,0
++T000350,0
++T000351,5
++T000352,0
++T000353,0
++T000354,0
++T000355,2
++T000356,0
++T000357,79
++T000358,0
++T000359,0
++T000360,0
++T000361,4
++T000362,9
++T000363,0
++T000364,5
++T000365,61
++T000366,0
++T000367,92
++T000368,0
++T000369,3
++T000370,0
++T000371,0
++T000372,0
++T000373,0
++T000374,0
++T000375,0
++T000376,0
++T000377,0
++T000378,0
++T000379,0
++T000380,95
++T000381,92
++T000382,0
+ T000383,16
+-T000384,2
+-T000385,1
+-T000386,22
+-T000387,3
+-T000388,14
+-T000389,1
+-T000390,3
+-T000391,1
+-T000392,1
+-T000393,1
+-T000394,7
+-T000395,2
+-T000396,84
+-T000397,84
+-T000398,2
+-T000399,84
+-T000400,84
+-T000401,1
+-T000402,82
+-T000403,6
+-T000404,8
+-T000405,5
+-T000406,3
+-T000407,2
+-T000408,3
+-T000409,2
+-T000410,1
+-T000411,1
+-T000412,5
+-T000413,1
+-T000414,1
+-T000415,8
+-T000416,4
+-T000417,1
+-T000418,6
+-T000419,1
+-T000420,1
+-T000421,1
+-T000422,11
+-T000423,10
+-T000424,1
+-T000425,2
+-T000426,12
+-T000427,6
+-T000428,1
+-T000429,1
+-T000430,6
++T000384,0
++T000385,0
++T000386,23
++T000387,0
++T000388,9
++T000389,0
++T000390,0
++T000391,0
++T000392,0
++T000393,0
++T000394,4
++T000395,0
++T000396,82
++T000397,82
++T000398,0
++T000399,82
++T000400,82
++T000401,0
++T000402,80
++T000403,4
++T000404,6
++T000405,2
++T000406,0
++T000407,0
++T000408,0
++T000409,0
++T000410,0
++T000411,0
++T000412,4
++T000413,0
++T000414,0
++T000415,4
++T000416,0
++T000417,0
++T000418,2
++T000419,0
++T000420,0
++T000421,0
++T000422,6
++T000423,4
++T000424,0
++T000425,0
++T000426,9
++T000427,2
++T000428,0
++T000429,0
++T000430,4
+ T000431,19
+-T000432,1
+-T000433,100
+-T000434,4
++T000432,0
++T000433,99
++T000434,2
+ T000435,98
+-T000436,6
++T000436,3
+ T000437,98
+-T000438,99
+-T000439,7
+-T000440,1
+-T000441,4
+-T000442,5
+-T000443,4
+-T000444,2
+-T000445,1
+-T000446,8
+-T000447,4
+-T000448,6
+-T000449,1
+-T000450,6
+-T000451,9
+-T000452,73
+-T000453,72
+-T000454,72
+-T000455,72
+-T000456,72
+-T000457,1
+-T000458,1
+-T000459,1
++T000438,98
++T000439,5
++T000440,0
++T000441,2
++T000442,3
++T000443,2
++T000444,0
++T000445,0
++T000446,6
++T000447,2
++T000448,4
++T000449,0
++T000450,4
++T000451,5
++T000452,63
++T000453,63
++T000454,63
++T000455,63
++T000456,63
++T000457,0
++T000458,0
++T000459,0
+ T000460,78
+ T000461,78
+-T000462,1
++T000462,0
+ T000463,78
+-T000464,1
+-T000465,4
+-T000466,1
+-T000467,1
++T000464,0
++T000465,2
++T000466,0
++T000467,0
+ T000468,78
+-T000469,1
+-T000470,2
++T000469,0
++T000470,0
+ T000471,78
+-T000472,11
+-T000473,1
++T000472,8
++T000473,0
+ T000474,78
+ T000475,78
+-T000476,1
+-T000477,1
+-T000478,2
+-T000479,4
+-T000480,5
++T000476,0
++T000477,0
++T000478,0
++T000479,0
++T000480,2
+ T000481,78
+-T000482,4
++T000482,1
+ T000483,78
+-T000484,1
+-T000485,4
+-T000486,4
+-T000487,1
+-T000488,2
+-T000489,1
+-T000490,1
+-T000491,2
+-T000492,3
+-T000493,1
+-T000494,5
+-T000495,2
+-T000496,1
+-T000497,1
+-T000498,2
+-T000499,6
+-T000500,1
+-T000501,1
+-T000502,3
++T000484,0
++T000485,2
++T000486,0
++T000487,0
++T000488,0
++T000489,0
++T000490,0
++T000491,0
++T000492,0
++T000493,0
++T000494,0
++T000495,0
++T000496,0
++T000497,0
++T000498,0
++T000499,4
++T000500,0
++T000501,0
++T000502,0
+ T000503,78
+ T000504,78
+ T000505,78
+-T000506,1
+-T000507,72
+-T000508,1
+-T000509,1
+-T000510,1
+-T000511,8
+-T000512,2
+-T000513,2
+-T000514,1
+-T000515,1
+-T000516,20
+-T000517,5
+-T000518,2
+-T000519,1
+-T000520,2
+-T000521,4
+-T000522,2
+-T000523,1
+-T000524,1
+-T000525,1
+-T000526,7
++T000506,0
++T000507,65
++T000508,0
++T000509,0
++T000510,0
++T000511,3
++T000512,0
++T000513,0
++T000514,0
++T000515,0
++T000516,18
++T000517,0
++T000518,0
++T000519,0
++T000520,0
++T000521,2
++T000522,0
++T000523,0
++T000524,0
++T000525,0
++T000526,6
+ T000527,78
+-T000528,2
+-T000529,7
+-T000530,1
+-T000531,1
+-T000532,9
+-T000533,13
+-T000534,2
+-T000535,3
+-T000536,5
+-T000537,1
+-T000538,1
+-T000539,1
+-T000540,1
+-T000541,3
+-T000542,4
+-T000543,1
+-T000544,1
+-T000545,8
+-T000546,1
+-T000547,7
+-T000548,1
+-T000549,8
+-T000550,1
+-T000551,2
+-T000552,99
+-T000553,1
++T000528,0
++T000529,4
++T000530,0
++T000531,0
++T000532,6
++T000533,10
++T000534,0
++T000535,0
++T000536,0
++T000537,0
++T000538,0
++T000539,0
++T000540,0
++T000541,0
++T000542,0
++T000543,0
++T000544,0
++T000545,6
++T000546,0
++T000547,5
++T000548,0
++T000549,6
++T000550,0
++T000551,0
++T000552,98
++T000553,0
+ T000554,98
+ T000555,98
+ T000556,98
+-T000557,2
+-T000558,99
+-T000559,3
+-T000560,1
+-T000561,4
+-T000562,13
+-T000563,1
+-T000564,1
+-T000565,1
+-T000566,1
+-T000567,4
+-T000568,1
+-T000569,71
+-T000570,1
+-T000571,2
+-T000572,11
+-T000573,1
+-T000574,2
+-T000575,1
+-T000576,1
+-T000577,7
+-T000578,5
+-T000579,1
+-T000580,2
+-T000581,15
+-T000582,2
+-T000583,24
+-T000584,6
+-T000585,5
+-T000586,6
+-T000587,1
+-T000588,7
+-T000589,1
+-T000590,2
+-T000591,14
+-T000592,1
+-T000593,11
+-T000594,2
+-T000595,24
+-T000596,8
+-T000597,4
+-T000598,1
+-T000599,6
+-T000600,1
+-T000601,2
+-T000602,14
+-T000603,6
+-T000604,3
+-T000605,3
+-T000606,1
+-T000607,1
+-T000608,2
+-T000609,47
+-T000610,55
+-T000611,5
+-T000612,2
+-T000613,1
+-T000614,4
+-T000615,3
+-T000616,1
+-T000617,1
+-T000618,1
+-T000619,97
+-T000620,7
+-T000621,7
++T000557,0
++T000558,98
++T000559,0
++T000560,0
++T000561,2
++T000562,8
++T000563,0
++T000564,0
++T000565,0
++T000566,0
++T000567,0
++T000568,0
++T000569,63
++T000570,0
++T000571,0
++T000572,7
++T000573,0
++T000574,0
++T000575,0
++T000576,0
++T000577,2
++T000578,2
++T000579,0
++T000580,0
++T000581,16
++T000582,0
++T000583,25
++T000584,4
++T000585,2
++T000586,2
++T000587,0
++T000588,5
++T000589,0
++T000590,0
++T000591,11
++T000592,0
++T000593,9
++T000594,0
++T000595,10
++T000596,4
++T000597,0
++T000598,0
++T000599,2
++T000600,0
++T000601,0
++T000602,9
++T000603,4
++T000604,0
++T000605,0
++T000606,0
++T000607,0
++T000608,0
++T000609,57
++T000610,58
++T000611,4
++T000612,0
++T000613,0
++T000614,0
++T000615,0
++T000616,0
++T000617,0
++T000618,0
++T000619,98
++T000620,2
++T000621,3
+ T000622,97
+-T000623,96
+-T000624,4
+-T000625,1
+-T000626,96
+-T000627,6
+-T000628,12
+-T000629,2
+-T000630,1
+-T000631,5
+-T000632,3
+-T000633,5
+-T000634,1
+-T000635,9
+-T000636,4
+-T000637,1
+-T000638,10
+-T000639,1
+-T000640,2
+-T000641,6
+-T000642,3
+-T000643,1
+-T000644,9
+-T000645,15
+-T000646,1
+-T000647,2
+-T000648,1
+-T000649,1
+-T000650,1
+-T000651,1
+-T000652,1
+-T000653,83
+-T000654,1
+-T000655,6
+-T000656,83
+-T000657,3
+-T000658,85
++T000623,97
++T000624,2
++T000625,0
++T000626,97
++T000627,3
++T000628,7
++T000629,0
++T000630,0
++T000631,4
++T000632,0
++T000633,4
++T000634,0
++T000635,6
++T000636,0
++T000637,0
++T000638,7
++T000639,0
++T000640,0
++T000641,4
++T000642,0
++T000643,0
++T000644,7
++T000645,9
++T000646,0
++T000647,0
++T000648,0
++T000649,0
++T000650,0
++T000651,0
++T000652,0
++T000653,79
++T000654,0
++T000655,3
++T000656,79
++T000657,0
++T000658,81
+ T000659,84
+-T000660,2
+-T000661,85
+-T000662,2
+-T000663,85
+-T000664,81
+-T000665,6
+-T000666,1
+-T000667,11
+-T000668,4
+-T000669,5
+-T000670,7
+-T000671,2
+-T000672,1
+-T000673,2
+-T000674,79
+-T000675,1
+-T000676,1
+-T000677,1
+-T000678,2
+-T000679,2
+-T000680,7
+-T000681,4
+-T000682,1
+-T000683,79
+-T000684,1
+-T000685,1
+-T000686,1
+-T000687,1
+-T000688,1
+-T000689,79
+-T000690,84
+-T000691,90
+-T000692,80
+-T000693,80
+-T000694,87
+-T000695,81
+-T000696,2
+-T000697,5
+-T000698,2
+-T000699,80
+-T000700,1
+-T000701,2
+-T000702,8
+-T000703,4
+-T000704,1
+-T000705,3
+-T000706,1
+-T000707,1
+-T000708,2
+-T000709,2
+-T000710,7
+-T000711,4
+-T000712,4
+-T000713,80
+-T000714,3
+-T000715,79
+-T000716,7
+-T000717,5
+-T000718,3
++T000660,0
++T000661,81
++T000662,0
++T000663,81
++T000664,80
++T000665,4
++T000666,0
++T000667,6
++T000668,0
++T000669,4
++T000670,4
++T000671,0
++T000672,0
++T000673,0
++T000674,77
++T000675,0
++T000676,0
++T000677,0
++T000678,0
++T000679,0
++T000680,4
++T000681,0
++T000682,0
++T000683,77
++T000684,0
++T000685,0
++T000686,0
++T000687,0
++T000688,0
++T000689,72
++T000690,80
++T000691,86
++T000692,74
++T000693,73
++T000694,82
++T000695,80
++T000696,0
++T000697,4
++T000698,0
++T000699,77
++T000700,0
++T000701,0
++T000702,3
++T000703,2
++T000704,0
++T000705,0
++T000706,0
++T000707,0
++T000708,0
++T000709,0
++T000710,4
++T000711,2
++T000712,0
++T000713,78
++T000714,0
++T000715,77
++T000716,5
++T000717,4
++T000718,0
+ T000719,85
+-T000720,1
+-T000721,1
+-T000722,2
+-T000723,2
+-T000724,80
+-T000725,2
+-T000726,2
+-T000727,1
+-T000728,1
+-T000729,1
++T000720,0
++T000721,0
++T000722,0
++T000723,0
++T000724,78
++T000725,0
++T000726,0
++T000727,0
++T000728,0
++T000729,0
+ T000730,91
+-T000731,7
+-T000732,3
+-T000733,1
+-T000734,14
+-T000735,5
+-T000736,9
+-T000737,1
+-T000738,5
+-T000739,1
+-T000740,1
+-T000741,4
+-T000742,2
++T000731,4
++T000732,0
++T000733,0
++T000734,11
++T000735,2
++T000736,7
++T000737,0
++T000738,0
++T000739,0
++T000740,0
++T000741,0
++T000742,0
+ T000743,98
+ T000744,97
+-T000745,19
+-T000746,2
+-T000747,1
++T000745,11
++T000746,0
++T000747,0
+ T000748,97
+ T000749,97
+-T000750,98
+-T000751,1
+-T000752,4
+-T000753,56
+-T000754,1
+-T000755,94
+-T000756,9
+-T000757,3
+-T000758,93
+-T000759,6
+-T000760,3
+-T000761,4
+-T000762,95
+-T000763,2
+-T000764,6
+-T000765,1
+-T000766,4
+-T000767,1
++T000750,97
++T000751,0
++T000752,2
++T000753,39
++T000754,0
++T000755,95
++T000756,7
++T000757,0
++T000758,95
++T000759,4
++T000760,0
++T000761,0
++T000762,96
++T000763,0
++T000764,2
++T000765,0
++T000766,2
++T000767,0
+ T000768,95
+-T000769,4
+-T000770,1
+-T000771,2
+-T000772,1
+-T000773,6
+-T000774,6
+-T000775,7
+-T000776,6
+-T000777,5
+-T000778,1
+-T000779,83
++T000769,0
++T000770,0
++T000771,0
++T000772,0
++T000773,4
++T000774,4
++T000775,4
++T000776,4
++T000777,0
++T000778,0
++T000779,85
+ T000780,81
+-T000781,85
+-T000782,87
+-T000783,86
+-T000784,87
+-T000785,87
++T000781,86
++T000782,89
++T000783,88
++T000784,89
++T000785,89
+ T000786,82
+-T000787,85
++T000787,86
+ T000788,88
+-T000789,83
+-T000790,86
+-T000791,85
+-T000792,86
++T000789,85
++T000790,88
++T000791,86
++T000792,88
+ T000793,82
+-T000794,87
+-T000795,12
+-T000796,2
++T000794,89
++T000795,6
++T000796,0
+ T000797,17
+-T000798,4
+-T000799,1
+-T000800,21
+-T000801,2
+-T000802,5
+-T000803,95
+-T000804,96
+-T000805,96
+-T000806,96
+-T000807,5
++T000798,2
++T000799,0
++T000800,22
++T000801,0
++T000802,2
++T000803,96
++T000804,97
++T000805,97
++T000806,97
++T000807,2
+ T000808,97
+-T000809,95
+-T000810,96
+-T000811,2
+-T000812,1
+-T000813,4
+-T000814,1
+-T000815,1
+-T000816,1
+-T000817,4
+-T000818,3
+-T000819,1
+-T000820,5
+-T000821,1
+-T000822,3
+-T000823,6
+-T000824,7
+-T000825,1
+-T000826,13
+-T000827,11
+-T000828,2
+-T000829,1
+-T000830,1
+-T000831,3
+-T000832,1
+-T000833,1
+-T000834,1
+-T000835,6
+-T000836,8
+-T000837,4
+-T000838,7
+-T000839,6
+-T000840,1
+-T000841,1
+-T000842,6
+-T000843,4
+-T000844,1
+-T000845,7
+-T000846,1
+-T000847,1
+-T000848,4
+-T000849,1
+-T000850,5
+-T000851,3
+-T000852,2
+-T000853,6
+-T000854,2
+-T000855,4
+-T000856,13
+-T000857,9
+-T000858,2
+-T000859,1
+-T000860,5
+-T000861,2
+-T000862,2
+-T000863,2
+-T000864,1
+-T000865,5
+-T000866,6
+-T000867,1
+-T000868,84
+-T000869,1
+-T000870,13
+-T000871,1
+-T000872,4
+-T000873,2
+-T000874,5
+-T000875,1
+-T000876,9
+-T000877,1
+-T000878,2
+-T000879,1
+-T000880,1
+-T000881,2
+-T000882,3
+-T000883,1
+-T000884,20
+-T000885,5
+-T000886,1
+-T000887,1
+-T000888,1
+-T000889,1
+-T000890,1
+-T000891,4
+-T000892,7
+-T000893,2
+-T000894,1
+-T000895,1
+-T000896,11
+-T000897,7
+-T000898,4
+-T000899,6
+-T000900,9
+-T000901,6
+-T000902,2
+-T000903,2
+-T000904,49
+-T000905,2
+-T000906,4
+-T000907,5
+-T000908,1
+-T000909,10
+-T000910,6
+-T000911,17
+-T000912,7
+-T000913,5
+-T000914,5
+-T000915,5
+-T000916,3
+-T000917,10
+-T000918,2
+-T000919,2
+-T000920,6
++T000809,96
++T000810,97
++T000811,0
++T000812,0
++T000813,0
++T000814,0
++T000815,0
++T000816,0
++T000817,2
++T000818,0
++T000819,0
++T000820,2
++T000821,0
++T000822,0
++T000823,2
++T000824,4
++T000825,0
++T000826,8
++T000827,6
++T000828,0
++T000829,0
++T000830,0
++T000831,0
++T000832,0
++T000833,0
++T000834,0
++T000835,3
++T000836,6
++T000837,0
++T000838,4
++T000839,4
++T000840,0
++T000841,0
++T000842,4
++T000843,0
++T000844,0
++T000845,6
++T000846,0
++T000847,0
++T000848,0
++T000849,0
++T000850,4
++T000851,0
++T000852,0
++T000853,4
++T000854,0
++T000855,0
++T000856,10
++T000857,6
++T000858,0
++T000859,0
++T000860,4
++T000861,0
++T000862,0
++T000863,0
++T000864,0
++T000865,4
++T000866,1
++T000867,0
++T000868,79
++T000869,0
++T000870,7
++T000871,0
++T000872,2
++T000873,0
++T000874,4
++T000875,0
++T000876,6
++T000877,0
++T000878,0
++T000879,0
++T000880,0
++T000881,0
++T000882,0
++T000883,0
++T000884,12
++T000885,4
++T000886,0
++T000887,0
++T000888,0
++T000889,0
++T000890,0
++T000891,0
++T000892,4
++T000893,0
++T000894,0
++T000895,0
++T000896,7
++T000897,6
++T000898,0
++T000899,5
++T000900,5
++T000901,5
++T000902,0
++T000903,0
++T000904,40
++T000905,0
++T000906,2
++T000907,4
++T000908,0
++T000909,6
++T000910,4
++T000911,14
++T000912,5
++T000913,4
++T000914,4
++T000915,4
++T000916,0
++T000917,6
++T000918,0
++T000919,0
++T000920,4
+ T000921,98
+ T000922,98
+-T000923,97
++T000923,98
+ T000924,98
+-T000925,8
+-T000926,2
+-T000927,83
+-T000928,14
+-T000929,2
+-T000930,7
+-T000931,6
+-T000932,1
+-T000933,1
+-T000934,10
+-T000935,5
+-T000936,1
+-T000937,7
+-T000938,5
+-T000939,6
+-T000940,9
+-T000941,4
+-T000942,5
+-T000943,5
+-T000944,4
+-T000945,7
+-T000946,1
+-T000947,4
+-T000948,2
+-T000949,2
+-T000950,4
+-T000951,4
+-T000952,1
+-T000953,1
+-T000954,4
+-T000955,3
+-T000956,1
+-T000957,1
+-T000958,2
+-T000959,12
+-T000960,5
+-T000961,14
+-T000962,4
+-T000963,1
+-T000964,2
+-T000965,10
+-T000966,7
+-T000967,1
+-T000968,1
+-T000969,2
+-T000970,2
+-T000971,14
+-T000972,6
+-T000973,1
+-T000974,1
+-T000975,1
+-T000976,13
+-T000977,1
+-T000978,4
+-T000979,5
+-T000980,2
+-T000981,1
+-T000982,10
+-T000983,1
+-T000984,2
+-T000985,5
+-T000986,9
+-T000987,1
+-T000988,2
+-T000989,2
+-T000990,1
+-T000991,2
+-T000992,1
+-T000993,9
+-T000994,2
+-T000995,3
+-T000996,2
+-T000997,1
+-T000998,3
+-T000999,2
+-T001000,3
++T000925,4
++T000926,0
++T000927,77
++T000928,10
++T000929,0
++T000930,5
++T000931,4
++T000932,0
++T000933,0
++T000934,7
++T000935,4
++T000936,0
++T000937,5
++T000938,2
++T000939,4
++T000940,7
++T000941,0
++T000942,2
++T000943,2
++T000944,0
++T000945,3
++T000946,0
++T000947,2
++T000948,0
++T000949,0
++T000950,2
++T000951,0
++T000952,0
++T000953,0
++T000954,0
++T000955,0
++T000956,0
++T000957,0
++T000958,0
++T000959,7
++T000960,2
++T000961,8
++T000962,0
++T000963,0
++T000964,0
++T000965,8
++T000966,5
++T000967,0
++T000968,0
++T000969,0
++T000970,0
++T000971,11
++T000972,4
++T000973,0
++T000974,0
++T000975,0
++T000976,11
++T000977,0
++T000978,0
++T000979,4
++T000980,0
++T000981,0
++T000982,6
++T000983,0
++T000984,0
++T000985,4
++T000986,7
++T000987,0
++T000988,0
++T000989,0
++T000990,0
++T000991,0
++T000992,0
++T000993,7
++T000994,0
++T000995,0
++T000996,0
++T000997,0
++T000998,0
++T000999,0
++T001000,1
