@@ -295,7 +295,9 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
   try{const raw=win.sessionStorage?.getItem('shahmat.fischer.returnRect');if(raw){returnRect=JSON.parse(raw);win.sessionStorage.removeItem('shahmat.fischer.returnRect');}}catch{}
   const card=stage.querySelector('[data-custom="fischer"]');
   if(returnRect&&card?.animate){
-   animate(card,[{opacity:0,transform:'scale(1.13)',filter:'blur(12px)'},{opacity:1,transform:'none',filter:'blur(0px)'}],{duration:390,easing:'cubic-bezier(.22,1,.36,1)'});
+   const ease='cubic-bezier(.22,1,.36,1)';
+   animate(card,[{opacity:0,transform:'scale(1.13)',filter:'blur(12px)'},{opacity:1,transform:'none',filter:'blur(0px)'}],{duration:390,easing:ease});
+   if(!back.hidden)animate(back,[{opacity:0,transform:'translateY(10px) scale(.96)',filter:'blur(4px)'},{opacity:1,transform:'none',filter:'blur(0px)'}],{duration:380,delay:120,easing:ease});
   }
  }
  return {setSiteOnline(value){siteCounter?.set(value);siteOnline?.setAttribute('aria-label', Number.isSafeInteger(value) && value >= 0 ? `Онлайн на сайте: ${value}` : 'Онлайн на сайте: нет соединения');},activate(){active=true;startPolling();return load();},show,showControls,openBoard,setVisible(value){visible=value;if(visible&&!root.hidden){if(screen==='kinds'){void load();startDemos();}startPolling();}else{clearTransitions();clear();stopPolling();}},destroy(){siteCounter?.destroy();disposed=true;root.removeEventListener('pointermove',specular);root.removeEventListener('pointerleave',resetSpecular);win.removeEventListener('resize',onResize);clear();clearTransitions();stopPolling();counters.forEach(x=>x.counter.destroy());}};

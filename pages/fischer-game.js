@@ -403,14 +403,14 @@ if (!reducedMotion()) {
         boardArea.style.animation = 'none';
         boardArea.animate(
           [{ transform: rectTransform(end, fischerOriginRect), opacity: 0, filter: 'blur(12px)' }, { transform: 'none', opacity: 1, filter: 'blur(0px)' }],
-          { duration: 620, easing: ease, fill: 'both' },
+          { duration: 620, delay: 75, easing: ease, fill: 'both' },
         );
       }
       if (rail?.animate) {
         rail.style.animation = 'none';
         rail.animate(
           [{ opacity: 0, transform: 'translateX(12px)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }],
-          { duration: 480, delay: 120, easing: ease, fill: 'both' },
+          { duration: 480, delay: 180, easing: ease, fill: 'both' },
         );
       }
     }
@@ -433,11 +433,11 @@ $('back-to-lobby').addEventListener('click', () => {
   if (rail?.animate) rail.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(12px)', filter: 'blur(6px)' }], { duration: 280, easing: ease, fill: 'forwards' });
   if (boardArea?.animate && rect) {
     const to = fischerOriginRect ? rectTransform(rect, fischerOriginRect) : 'scale(.72)';
-    const anim = boardArea.animate(
+    boardArea.animate(
       [{ transform: 'none', opacity: 1, filter: 'blur(0px)' }, { transform: to, opacity: 0, filter: 'blur(12px)' }],
-      { duration: 380, easing: ease, fill: 'forwards' },
+      { duration: 390, easing: ease, fill: 'forwards' },
     );
-    anim.onfinish = () => { window.location.href = target; };
+    window.setTimeout(() => { window.location.href = target; }, 220);
   } else {
     window.location.href = target;
   }
