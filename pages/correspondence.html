@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Переписка — shahmat.xyz</title>
+  <link rel="stylesheet" href="/pages/play.css">
+  <link rel="stylesheet" href="/pages/game.css">
+  <link rel="stylesheet" href="/pages/board-layout.css">
+  <link rel="stylesheet" href="/pages/correspondence.css">
+  <script type="module" src="/motion/frame.js"></script>
+  <script type="module" src="/pages/correspondence.js"></script>
+</head>
+<body>
+  <main class="member-shell corr-shell" id="corr-app">
+    <section class="corr-main" aria-label="Партия по переписке">
+      <div class="corr-board-column">
+        <div class="corr-players" id="corr-top"></div>
+        <div class="board-frame"><div id="corr-board" class="board ready" role="group" aria-label="Доска партии по переписке"></div></div>
+        <div class="corr-players" id="corr-bottom"></div>
+      </div>
+      <div class="corr-detail">
+        <p id="corr-status" class="corr-status" role="status" aria-live="polite">Выберите партию или начните новую.</p>
+        <p id="corr-clock" class="corr-clock" hidden></p>
+        <form id="corr-move-form" class="corr-move-form" hidden>
+          <label for="corr-san">Ваш ход (шахматная нотация)</label>
+          <div class="corr-row">
+            <input id="corr-san" name="san" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="12" placeholder="например, Nf3 или e4 или O-O">
+            <button type="submit" class="corr-primary">Записать ход</button>
+          </div>
+          <p class="corr-hint">Ходы записываются по правилам ФИДЕ: буквы K Q R B N, без пробелов. Ход проверяется сервером; неверный ход не сохраняется.</p>
+        </form>
+        <div class="corr-actions" id="corr-actions" hidden></div>
+        <div class="moves">
+          <div class="moves-header"><span>ЗАПИСЬ ХОДОВ</span><span id="corr-move-count">00</span></div>
+          <ol id="corr-move-list" aria-label="Запись ходов"></ol>
+          <p id="corr-empty" hidden>Пока нет ходов</p>
+        </div>
+      </div>
+    </section>
+    <aside class="game-rail corr-rail" aria-label="Партии по переписке">
+      <h1 class="corr-title">Переписка</h1>
+      <p class="corr-intro">Партия без таймера на партию: на каждый ход даётся 7 дней. Пропущенный срок означает поражение по времени.</p>
+      <form id="corr-new" class="corr-new" autocomplete="off">
+        <label for="corr-opponent">Ник соперника</label>
+        <div class="corr-row">
+          <input id="corr-opponent" name="opponent" maxlength="24" placeholder="ник">
+          <button type="submit" class="corr-primary">Начать</button>
+        </div>
+      </form>
+      <p id="corr-notice" class="corr-notice" role="status" aria-live="polite"></p>
+      <ul id="corr-list" class="corr-list" aria-label="Ваши партии"></ul>
+      <button type="button" id="corr-refresh" class="corr-secondary">Обновить</button>
+    </aside>
+  </main>
+</body>
+</html>

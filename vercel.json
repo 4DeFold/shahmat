@@ -24,6 +24,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/correspondence",
+      "destination": "/index.html"
+    },
+    {
       "source": "/archive",
       "destination": "/index.html"
     },

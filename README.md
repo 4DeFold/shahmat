@@ -191,3 +191,14 @@ per account locally and retried after network failures. Preview currently shares
 the production Supabase database, where the additive bot table has been applied.
 For browser checks, run `npm run build`, `npm run preview`, then `npm run test:bot`;
 Supabase is mocked, while the local Rafflesia worker actually runs in the browser.
+
+## Correspondence chess (`/correspondence`)
+
+A postal-style game that is kept apart from online matches, bot games and the archive: its own table (`correspondence_games`) and its own Edge Function (`correspondence`). Players start a game by nickname; colours are random. Each side records its moves in standard algebraic notation (K Q R B N, promotion as `e8=Q`). Every move is checked against the FIDE rules in `supabase/functions/_shared/correspondence-rules.js`:
+
+- checkmate wins; stalemate, insufficient material, the 75-move rule and fivefold repetition end the game automatically;
+- threefold repetition and the 50-move rule are draws only when the player to move claims them;
+- a draw by agreement needs an offer and an acceptance; resignation ends the game;
+- each move must be made within **7 days** of the previous one (or of the start). A late move loses on time; the result is recorded when either player next opens the game.
+
+Moves are compare-and-set on `version`, so two submissions cannot both be recorded. Ratings (ЯР/Эло) are not changed by these games. Apply `supabase/migrations/20261228100000_correspondence_games.sql` before deploying the function. `tests/correspondence-rules.test.js` covers the rules.

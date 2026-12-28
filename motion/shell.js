@@ -7,7 +7,7 @@ const doc = document;
 const EASE = 'cubic-bezier(.22,1,.36,1)';
 
 // ── View entrances ─────────────────────────────────────────────────────────
-const FRAME_VIEWS = new Set(['game', 'bot', 'watch', 'archive', 'puzzles']);
+const FRAME_VIEWS = new Set(['game', 'bot', 'watch', 'archive', 'puzzles', 'correspondence']);
 function viewShown(view) {
   if (!motionOK()) return;
   const name = view.dataset.view;
