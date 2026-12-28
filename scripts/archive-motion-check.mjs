@@ -54,6 +54,10 @@ try {
   await page.locator('#nav-archive').focus();
   for(const key of ['w','s','w','s','w','s']) await page.keyboard.press(key);
   await frame.locator('#history-last:disabled').waitFor();
+  const fit=await frame.locator('#archive-app').evaluate(app=>{const main=app.querySelector('#archive-main'),rail=app.querySelector('.game-rail'),board=app.querySelector('#board').getBoundingClientRect(),area=main.getBoundingClientRect();return {mainScroll:main.scrollHeight-main.clientHeight,railScroll:rail.scrollHeight-rail.clientHeight,top:board.top-area.top,bottom:area.bottom-board.bottom,board:board.width};});
+  assert.ok(fit.mainScroll<=1 && fit.railScroll<=1 && fit.top>=-1 && fit.bottom>=-1,`replay fits before analysis is expanded: ${JSON.stringify(fit)}`);
+  assert.equal(await frame.locator('#archive-analysis').evaluate(el=>el.open),false,'analysis starts collapsed');
+  await frame.locator('#archive-analysis summary').click();
   await frame.locator('.review-title').getByText('Анализ партии',{exact:true}).waitFor({timeout:60000});
   assert.equal(await frame.locator('.review-person strong').first().textContent(),'Bob');
   assert.equal(await frame.locator('.review-person strong').last().textContent(),'Alice');

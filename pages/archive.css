@@ -48,3 +48,17 @@
 .archive-loading-overlay #archive-status {position:absolute;top:calc(50% + min(75px,17.5vw) + 8px);left:0;right:0;margin:0;text-align:center}
 .archive-loading-overlay .particle-loading {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(150px,35vw)}
 #archive-app:has(.archive-detail:not([hidden])) .archive-loading-overlay {display:none}
+
+/* Keep replay controls in view; the optional analysis can be expanded and scrolled independently. */
+#archive-analysis { margin-top:16px; }
+#archive-analysis summary { cursor:pointer; color:var(--ink); font:600 13px system-ui,sans-serif; }
+#archive-analysis-content .review-panel { margin-top:12px; }
+@media (max-width:700px) {
+  #archive-app:has(.archive-detail:not([hidden])) .archive-main { padding:0 18px 0 4px; }
+  #archive-app:has(.archive-detail:not([hidden])) .game-rail { max-height:26dvh; padding:4px 8px; }
+  #archive-app #archive-history .moves { margin-top:4px; }
+  #archive-app #archive-history .moves-header { display:none; }
+  #archive-app #archive-history #move-list { max-height:54px; margin-top:4px; }
+  #archive-app #archive-history .history-controls { margin:4px 0; }
+  #archive-app #archive-analysis { margin-top:6px; }
+}
