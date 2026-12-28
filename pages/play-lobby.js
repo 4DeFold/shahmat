@@ -149,7 +149,7 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
   if(!snapshot)return;
   const cards=[...stage.children],ease='cubic-bezier(.22,1,.36,1)';
   if(backwards){
-   const parent=next==='kinds'?stage.querySelector(`[data-kind="${kind}"]`):next==='custom'?stage.querySelector('[data-custom="fischer"]'):stage.querySelector(`[data-mode="${mode}"]`);
+   const parent=next==='kinds'?stage.querySelector(`[data-kind="${kind}"]`):next==='custom'?stage.querySelector('[data-custom="fischer"]'):stage.querySelector(`[data-mode="${mode||'custom'}"]`);
    if(!parent)return;
    const target=parent.getBoundingClientRect();
    snapshot.cards.forEach((card,i)=>animate(card,[
@@ -224,7 +224,7 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
   if(reduced()||event.pointerType==='touch')return;const card=event.currentTarget===back?back:event.target.closest('.lobby-card');if(!card||card.disabled)return;
   const r=card.getBoundingClientRect();if(!r.width||!r.height)return;
   const x=Math.max(0,Math.min(r.width,event.clientX-r.left)),y=Math.max(0,Math.min(r.height,event.clientY-r.top));
-  card.style.setProperty('--mx',`${x}px`);card.style.setProperty('--my',`${y}px`);
+  card.style.setProperty('--mx',`${x}px`);card.roperty('--my',`${y}px`);
   card.style.setProperty('--tilt-x',`${(0.5-y/r.height)*3}deg`);card.style.setProperty('--tilt-y',`${(x/r.width-0.5)*3}deg`);
  };
  // Track the edge light on every card in proximity, including disabled options.
@@ -280,7 +280,7 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
  }
  function openBoard(source=null){if(root.hidden)return;clearTransitions();const snapshot=source?snapshotStage(source):null;boardOrigin=snapshot&&snapshot.index>=0?{rect:snapshot.rects[snapshot.index]}:null;clear();stopPolling();root.hidden=true;shell.classList.remove('lobby-open');animateBoardForward(snapshot);onOpenBoard?.();}
  function showControls(selection){if(selection && controls[selection.mode] && ['friendly','rated'].includes(selection.kind)){kind=selection.kind;mode=selection.mode;selectedTime=selection.timeControl;}if(mode)show('controls',{fromBoard:true});else show('kinds',{fromBoard:true});}
- back.addEventListener('click',()=>show(screen==='controls'||screen==='custom'?'modes':'kinds',{backwards:true}));
+ back.addEventListener('click',()=>{if(screen==='custom')mode='custom';show(screen==='controls'||screen==='custom'?'modes':'kinds',{backwards:true});});
  const onResize=()=>clearTransitions();win.addEventListener('resize',onResize);
  const initialScreen=new URLSearchParams(win.location?.search||'').get('screen');
  show(initialScreen==='custom'?'custom':'kinds');
