@@ -13,44 +13,51 @@
 </head>
 <body>
   <main class="member-shell corr-shell" id="corr-app">
-    <section class="corr-main" aria-label="Партия по переписке">
-      <div class="corr-board-column">
-        <div class="corr-players" id="corr-top"></div>
-        <div class="board-frame"><div id="corr-board" class="board ready" role="group" aria-label="Доска партии по переписке"></div></div>
-        <div class="corr-players" id="corr-bottom"></div>
-      </div>
-      <div class="corr-detail">
-        <p id="corr-status" class="corr-status" role="status" aria-live="polite">Выберите партию или начните новую.</p>
-        <p id="corr-clock" class="corr-clock" hidden></p>
-        <form id="corr-move-form" class="corr-move-form" hidden>
-          <label for="corr-san">Ваш ход (шахматная нотация)</label>
-          <div class="corr-row">
-            <input id="corr-san" name="san" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="12" placeholder="например, Nf3 или e4 или O-O">
-            <button type="submit" class="corr-primary">Записать ход</button>
-          </div>
-          <p class="corr-hint">Ходы записываются по правилам ФИДЕ: буквы K Q R B N, без пробелов. Ход проверяется сервером; неверный ход не сохраняется.</p>
-        </form>
-        <div class="corr-actions" id="corr-actions" hidden></div>
-        <div class="moves">
-          <div class="moves-header"><span>ЗАПИСЬ ХОДОВ</span><span id="corr-move-count">00</span></div>
-          <ol id="corr-move-list" aria-label="Запись ходов"></ol>
-          <p id="corr-empty" hidden>Пока нет ходов</p>
+    <section class="board-section" aria-labelledby="corr-title">
+      <h1 class="visually-hidden" id="corr-title">Переписка</h1>
+      <div class="board-wrap">
+        <div class="player-row opponent-row">
+          <span class="avatar"><img id="corr-top-avatar" src="/pieces/cburnett/bN.svg" alt=""></span>
+          <span class="player-info"><span class="player-name-line"><strong id="corr-top-name">Соперник</strong><small id="corr-top-colour"></small></span></span>
         </div>
+        <div class="board-frame"><div class="board ready" id="corr-board" role="group" aria-label="Доска партии по переписке"></div></div>
+        <div class="player-row">
+          <span class="avatar"><img id="corr-bottom-avatar" src="/pieces/cburnett/wN.svg" alt=""></span>
+          <span class="player-info"><span class="player-name-line"><strong id="corr-bottom-name">Вы</strong><small id="corr-bottom-colour"></small></span></span>
+        </div>
+        <form id="corr-move-form" class="corr-move-form" autocomplete="off" hidden>
+          <input id="corr-san" name="san" aria-label="Ход" autocapitalize="off" spellcheck="false" maxlength="12" placeholder="Ход, например Nf3">
+          <button type="submit" class="new-game corr-submit">Записать <span>↗</span></button>
+        </form>
       </div>
     </section>
     <aside class="game-rail corr-rail" aria-label="Партии по переписке">
-      <h1 class="corr-title">Переписка</h1>
-      <p class="corr-intro">Партия без таймера на партию: на каждый ход даётся 7 дней. Пропущенный срок означает поражение по времени.</p>
-      <form id="corr-new" class="corr-new" autocomplete="off">
-        <label for="corr-opponent">Ник соперника</label>
-        <div class="corr-row">
-          <input id="corr-opponent" name="opponent" maxlength="24" placeholder="ник">
-          <button type="submit" class="corr-primary">Начать</button>
+      <div class="rail-content">
+        <div class="mode-picker" id="corr-picker" hidden>
+          <div class="mode-picker-inner">
+            <input type="search" id="corr-search" class="corr-search" placeholder="Поиск среди друзей" aria-label="Поиск среди друзей" autocomplete="off">
+            <fieldset class="mode-list" id="corr-friends"><legend class="visually-hidden">Друзья</legend></fieldset>
+          </div>
         </div>
-      </form>
-      <p id="corr-notice" class="corr-notice" role="status" aria-live="polite"></p>
-      <ul id="corr-list" class="corr-list" aria-label="Ваши партии"></ul>
-      <button type="button" id="corr-refresh" class="corr-secondary">Обновить</button>
+        <button class="new-game" id="corr-start" type="button" hidden disabled>Начать <span>↗</span></button>
+        <button class="cancel-search" id="corr-new" type="button" hidden>Новая партия</button>
+        <div class="mode-picker" id="corr-games-picker">
+          <fieldset class="mode-list" id="corr-games" aria-label="Ваши партии"></fieldset>
+        </div>
+        <div id="corr-actions" class="corr-actions" hidden>
+          <button type="button" class="cancel-search" id="corr-draw">Предложить ничью</button>
+          <button type="button" class="cancel-search" id="corr-accept" hidden>Принять ничью</button>
+          <button type="button" class="cancel-search" id="corr-decline" hidden>Отклонить</button>
+          <button type="button" class="cancel-search" id="corr-claim" hidden>Заявить ничью</button>
+          <button type="button" class="leave-game" id="corr-resign">Сдаться</button>
+        </div>
+        <div class="status-card game-notice" id="corr-status-card" hidden><span class="shine-border" aria-hidden="true"></span><span class="status-dot"></span><p class="game-status" id="corr-status" role="status" aria-live="polite"></p></div>
+        <p class="corr-notice" id="corr-notice" role="alert"></p>
+        <div class="moves" id="corr-moves" hidden>
+          <div class="moves-header"><span>ХОДЫ</span><span id="corr-move-count">00</span></div>
+          <ol id="corr-move-list" aria-label="Запись ходов"></ol>
+        </div>
+      </div>
     </aside>
   </main>
 </body>

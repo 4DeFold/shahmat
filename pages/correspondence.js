@@ -8,7 +8,7 @@ import { REASON_TEXT, START_FEN } from '../supabase/functions/_shared/correspond
 const $ = id => document.getElementById(id);
 const client = createClient('https://eswyxbyddkajysogtglp.supabase.co', 'sb_publishable_w9pinHWr8XK5F9CflsSJmQ_4KFMKzHS');
 const FILES = 'abcdefgh';
-const state = { games: [], players: {}, selected: null, busy: false, timer: null };
+const state = { games: [], players: {}, friends: [], selected: null, busy: false };
 
 async function call(body) {
   const { data, error } = await client.functions.invoke('correspondence', { body, timeout: 12000 });
@@ -23,36 +23,36 @@ async function call(body) {
 }
 
 const notice = text => { $('corr-notice').textContent = text || ''; };
+const nameOf = id => state.players[id] || 'Соперник';
+const opponentId = game => (game.color === 'w' ? game.black_id : game.white_id);
 
 function left(ms) {
-  if (ms <= 0) return 'время истекло';
+  if (ms <= 0) return 'время вышло';
   const day = 86400000, hour = 3600000, minute = 60000;
   const d = Math.floor(ms / day), h = Math.floor((ms % day) / hour), m = Math.floor((ms % hour) / minute);
   return d > 0 ? `${d} д ${h} ч` : h > 0 ? `${h} ч ${m} мин` : `${m} мин`;
 }
 
-const nameOf = id => state.players[id] || 'Соперник';
-const opponentId = game => (game.color === 'w' ? game.black_id : game.white_id);
-
 function statusText(game) {
   if (game.status === 'finished') {
     const reason = REASON_TEXT[game.reason] || game.reason;
-    if (game.result === 'draw') return `Ничья — ${reason}.`;
+    if (game.result === 'draw') return `Ничья: ${reason}`;
     const iWon = (game.result === 'white_win') === (game.color === 'w');
-    return `${iWon ? 'Победа' : 'Поражение'} — ${reason}.`;
+    return `${iWon ? 'Победа' : 'Поражение'}: ${reason}`;
   }
-  const mine = game.turn === game.color;
-  return mine ? 'Ваш ход.' : `Ход соперника (${nameOf(opponentId(game))}).`;
+  if (game.turn === game.color) return `Ваш ход · срок ${left(new Date(game.deadline_at).getTime() - Date.now())}`;
+  return `Ход соперника · срок ${left(new Date(game.deadline_at).getTime() - Date.now())}`;
 }
 
 function renderBoard(game) {
   const chess = new Chess(game.fen);
-  const last = (() => {
+  let last = null;
+  try {
     const replay = new Chess(START_FEN);
-    try { for (const san of game.moves) replay.move(san); return replay.history({ verbose: true }).at(-1) || null; } catch { return null; }
-  })();
+    for (const san of game.moves) replay.move(san);
+    last = replay.history({ verbose: true }).at(-1) || null;
+  } catch { last = null; }
   const flip = game.color === 'b';
-  const board = $('corr-board');
   const frag = document.createDocumentFragment();
   for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
     const rank = flip ? i + 1 : 8 - i, file = flip ? 7 - j : j;
@@ -71,33 +71,24 @@ function renderBoard(game) {
     }
     frag.append(cell);
   }
-  board.replaceChildren(frag);
-  board.classList.toggle('flipped', flip);
+  $('corr-board').replaceChildren(frag);
+  $('corr-board').classList.toggle('flipped', flip);
 }
 
 function renderPlayers(game) {
   const top = game.color === 'w' ? game.black_id : game.white_id;
   const bottom = game.color === 'w' ? game.white_id : game.black_id;
-  $('corr-top').replaceChildren(playerLine(nameOf(top), top === game.white_id ? 'белые' : 'чёрные', game.turn === (top === game.white_id ? 'w' : 'b') && game.status === 'active'));
-  $('corr-bottom').replaceChildren(playerLine(`${nameOf(bottom)} (вы)`, bottom === game.white_id ? 'белые' : 'чёрные', game.turn === (bottom === game.white_id ? 'w' : 'b') && game.status === 'active'));
-}
-
-function playerLine(name, colour, toMove) {
-  const row = document.createElement('div');
-  row.className = 'corr-player' + (toMove ? ' is-turn' : '');
-  const strong = document.createElement('strong');
-  strong.textContent = name;
-  const small = document.createElement('small');
-  small.textContent = colour;
-  row.append(strong, small);
-  return row;
+  $('corr-top-name').textContent = nameOf(top);
+  $('corr-top-colour').textContent = top === game.white_id ? 'белые' : 'чёрные';
+  $('corr-bottom-name').textContent = `${nameOf(bottom)} (вы)`;
+  $('corr-bottom-colour').textContent = bottom === game.white_id ? 'белые' : 'чёрные';
 }
 
 function renderMoves(game) {
   const list = $('corr-move-list');
   list.replaceChildren();
   $('corr-move-count').textContent = String(Math.ceil(game.moves.length / 2)).padStart(2, '0');
-  $('corr-empty').hidden = game.moves.length > 0;
+  $('corr-moves').hidden = game.moves.length === 0;
   for (let i = 0; i < game.moves.length; i += 2) {
     const li = document.createElement('li');
     li.textContent = `${i / 2 + 1}. ${game.moves[i]}${game.moves[i + 1] ? `  ${game.moves[i + 1]}` : ''}`;
@@ -105,78 +96,93 @@ function renderMoves(game) {
   }
 }
 
-function button(text, onClick, className = 'corr-secondary') {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = className;
-  b.textContent = text;
-  b.addEventListener('click', onClick);
-  return b;
-}
-
-function renderActions(game) {
-  const box = $('corr-actions');
-  box.replaceChildren();
-  if (game.status !== 'active') { box.hidden = true; return; }
-  box.hidden = false;
+// Shows only the controls that make sense for the current position.
+function renderControls(game) {
+  const active = game.status === 'active';
   const mine = game.turn === game.color;
-  if (game.draw_offer && game.draw_offer !== game.color) {
-    box.append(button('Принять ничью', () => act('accept_draw'), 'corr-primary'), button('Отклонить', () => act('decline_draw')));
-  } else if (game.draw_offer === game.color) {
-    const note = document.createElement('p');
-    note.className = 'corr-hint';
-    note.textContent = 'Вы предложили ничью. Ожидаем ответ соперника.';
-    box.append(note);
-  } else {
-    box.append(button('Предложить ничью', () => act('offer_draw')));
-  }
-  if (mine && game.claimable_draw) {
-    const why = game.claimable_draw === 'fifty' ? 'правило 50 ходов' : 'троекратное повторение';
-    box.append(button(`Заявить ничью (${why})`, () => act('claim_draw')));
-  }
-  box.append(button('Сдаться', () => { if (window.confirm('Сдаться в этой партии?')) void act('resign'); }));
+  $('corr-move-form').hidden = !active;
+  $('corr-san').disabled = !mine;
+  $('corr-move-form').querySelector('button').disabled = !mine;
+  $('corr-actions').hidden = !active;
+  const offeredByOther = active && game.draw_offer && game.draw_offer !== game.color;
+  const offeredByMe = active && game.draw_offer === game.color;
+  $('corr-accept').hidden = !offeredByOther;
+  $('corr-decline').hidden = !offeredByOther;
+  $('corr-draw').hidden = !active || offeredByOther || offeredByMe;
+  $('corr-draw').disabled = offeredByMe;
+  $('corr-claim').hidden = !(active && mine && game.claimable_draw);
+  $('corr-new').hidden = !(game.status === 'finished');
 }
 
 function renderGame(game) {
   state.selected = game;
   $('corr-status').textContent = statusText(game);
+  $('corr-status-card').hidden = false;
   renderPlayers(game);
   renderBoard(game);
   renderMoves(game);
-  renderActions(game);
-  const form = $('corr-move-form');
-  form.hidden = game.status !== 'active';
-  $('corr-san').disabled = game.turn !== game.color;
-  form.querySelector('button').disabled = game.turn !== game.color;
-  const clock = $('corr-clock');
-  clock.hidden = game.status !== 'active';
-  if (game.status === 'active') clock.textContent = `${game.turn === game.color ? 'Ваш' : 'Ход соперника'}: срок хода — ${left(new Date(game.deadline_at).getTime() - Date.now())}`;
-  renderList();
+  renderControls(game);
+  renderGameList();
 }
 
-function renderList() {
-  const list = $('corr-list');
+// Options use the same radio-list markup as the game page's mode picker.
+function option(list, { name, value, title, note, checked, onPick }) {
+  const label = document.createElement('label');
+  label.className = 'mode-option';
+  const input = document.createElement('input');
+  input.type = 'radio';
+  input.name = name;
+  input.value = value;
+  input.checked = checked;
+  input.addEventListener('change', () => onPick());
+  const span = document.createElement('span');
+  const strong = document.createElement('strong');
+  strong.textContent = title;
+  const small = document.createElement('small');
+  small.textContent = note;
+  span.append(strong, small);
+  label.append(input, span);
+  list.append(label);
+}
+
+function renderGameList() {
+  const list = $('corr-games');
   list.replaceChildren();
   for (const game of state.games) {
-    const li = document.createElement('li');
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'corr-item' + (state.selected?.id === game.id ? ' is-selected' : '');
-    b.setAttribute('aria-current', state.selected?.id === game.id ? 'true' : 'false');
-    const title = document.createElement('strong');
-    title.textContent = `${nameOf(opponentId(game))}`;
-    const meta = document.createElement('small');
-    meta.textContent = game.status === 'finished' ? (game.result === 'draw' ? 'Ничья' : ((game.result === 'white_win') === (game.color === 'w') ? 'Победа' : 'Поражение')) : (game.turn === game.color ? 'Ваш ход' : 'Ход соперника');
-    b.append(title, meta);
-    b.addEventListener('click', () => void select(game.id));
-    li.append(b);
-    list.append(li);
+    option(list, {
+      name: 'corr-game', value: game.id, title: nameOf(opponentId(game)),
+      note: game.status === 'finished' ? statusText(game) : (game.turn === game.color ? 'Ваш ход' : 'Ход соперника'),
+      checked: state.selected?.id === game.id,
+      onPick: () => void select(game.id),
+    });
   }
-  if (state.games.length === 0) {
-    const empty = document.createElement('li');
-    empty.className = 'corr-hint';
-    empty.textContent = 'Партий пока нет.';
-    list.append(empty);
+  $('corr-games-picker').hidden = state.games.length === 0;
+}
+
+function renderFriends(filter = '') {
+  const list = $('corr-friends');
+  list.replaceChildren();
+  const needle = filter.trim().toLowerCase();
+  const shown = state.friends.filter(f => f.username.toLowerCase().includes(needle));
+  for (const friend of shown) {
+    option(list, {
+      name: 'corr-friend', value: friend.username, title: friend.username, note: 'в друзьях',
+      checked: false,
+      onPick: () => { $('corr-start').disabled = false; },
+    });
+  }
+  $('corr-start').disabled = true;
+}
+
+async function loadFriends() {
+  try {
+    const { data, error } = await client.rpc('social_friends_snapshot', { p_search: '' });
+    if (error) throw error;
+    state.friends = (data?.friends || []).filter(f => f.state === 'friend');
+    renderFriends($('corr-search').value);
+    notice(state.friends.length ? '' : 'В списке друзей пока никого.');
+  } catch {
+    notice('Не удалось загрузить друзей.');
   }
 }
 
@@ -188,9 +194,9 @@ async function refresh() {
     state.players = { ...state.players, ...(data.players || {}) };
     if (state.selected) {
       const fresh = state.games.find(g => g.id === state.selected.id);
-      if (fresh) renderGame(fresh); else { state.selected = null; $('corr-status').textContent = 'Выберите партию или начните новую.'; }
+      if (fresh) renderGame(fresh);
     }
-    renderList();
+    renderGameList();
     notice('');
   } catch (error) {
     notice(error.message);
@@ -203,6 +209,8 @@ async function select(id) {
     const data = await call({ action: 'get', gameId: id });
     state.players = { ...state.players, ...(data.players || {}) };
     renderGame(data.game);
+    showPicker('games');
+    notice('');
   } catch (error) {
     notice(error.message);
   } finally {
@@ -232,6 +240,17 @@ function upsert(game) {
   if (index >= 0) state.games[index] = game; else state.games.unshift(game);
 }
 
+// Friend picker is shown while starting a game; the game list otherwise.
+function showPicker(which) {
+  const friends = which === 'friends';
+  $('corr-picker').hidden = !friends;
+  $('corr-start').hidden = !friends;
+  // Always reachable from the game list, so a first game can be started.
+  $('corr-new').hidden = friends;
+  $('corr-games-picker').hidden = friends || state.games.length === 0;
+  if (friends) renderFriends($('corr-search').value);
+}
+
 $('corr-move-form').addEventListener('submit', event => {
   event.preventDefault();
   const game = state.selected;
@@ -244,29 +263,47 @@ $('corr-move-form').addEventListener('submit', event => {
   void act('move', san);
 });
 
-$('corr-new').addEventListener('submit', async event => {
-  event.preventDefault();
-  const name = $('corr-opponent').value.trim();
-  if (!name) return;
+$('corr-draw').addEventListener('click', () => void act('offer_draw'));
+$('corr-accept').addEventListener('click', () => void act('accept_draw'));
+$('corr-decline').addEventListener('click', () => void act('decline_draw'));
+$('corr-claim').addEventListener('click', () => void act('claim_draw'));
+$('corr-resign').addEventListener('click', () => { if (window.confirm('Сдаться в этой партии?')) void act('resign'); });
+
+$('corr-new').addEventListener('click', () => {
+  state.selected = null;
+  $('corr-status').textContent = '';
+  $('corr-status-card').hidden = true;
+  $('corr-actions').hidden = true;
+  $('corr-move-form').hidden = true;
+  showPicker('friends');
+  void loadFriends();
+});
+
+$('corr-search').addEventListener('input', event => renderFriends(event.target.value));
+
+$('corr-start').addEventListener('click', async () => {
+  const picked = document.querySelector('input[name="corr-friend"]:checked');
+  if (!picked) return;
   state.busy = true;
+  $('corr-start').disabled = true;
   try {
-    const data = await call({ action: 'create', opponent: name });
+    const data = await call({ action: 'create', opponent: picked.value });
     state.players = { ...state.players, ...(data.players || {}) };
     upsert(data.game);
-    $('corr-opponent').value = '';
+    showPicker('games');
     renderGame(data.game);
-    notice('Партия начата. Ход за белыми.');
+    notice('');
   } catch (error) {
     notice(error.message);
+    $('corr-start').disabled = false;
   } finally {
     state.busy = false;
   }
 });
 
-$('corr-refresh').addEventListener('click', () => void refresh());
-// Before a game is chosen, show the starting position so the board is never blank.
-renderBoard({ fen: START_FEN, moves: [], color: 'w' });
 // Refresh regularly so a received move, a timeout or a draw offer appears without reload.
-state.timer = setInterval(() => { if (!document.hidden) void refresh(); }, 60000);
+setInterval(() => { if (!document.hidden) void refresh(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
+renderBoard({ fen: START_FEN, moves: [], color: 'w' });
+showPicker('games');
 void refresh();

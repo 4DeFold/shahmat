@@ -368,6 +368,7 @@ async function openOtherProfile(name) {
   if (currentPage() === 'profile') showProfileData(()=>profileView?.showOther(name));
 }
 window.addEventListener('message', event => {
+  if (event.origin === window.location.origin && event.source === $('member-game-frame')?.contentWindow && event.data?.type === 'shahmat-open-page' && event.data.page === 'correspondence') { void showPage('correspondence', { updateHistory: true, focus: true }); return; }
   if (event.origin !== window.location.origin || ![ $('member-game-frame')?.contentWindow, $('watch-frame')?.contentWindow ].includes(event.source)) return;
   if (event.data?.type === 'shahmat-open-profile' && typeof event.data.username === 'string') void openOtherProfile(event.data.username);
 });

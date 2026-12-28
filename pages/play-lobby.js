@@ -42,7 +42,7 @@ export function createOnlineCount(element, win) {
  };
 }
 
-export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
+export function createPlayLobby({document,client,onChoose,onOpenBoard,onOpenPage}) {
  const win=document.defaultView, root=document.getElementById('play-lobby'), shell=document.getElementById('member-game');
  const stage=document.getElementById('lobby-stage'), back=document.getElementById('lobby-back'), siteOnline=document.getElementById('lobby-site-online');
  const siteCounter=siteOnline ? createOnlineCount(siteOnline.querySelector('#lobby-site-online-value'),win) : null;
@@ -264,6 +264,8 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
     countFor(button,row=>row.kind===kind&&row.mode===key);button.addEventListener('click',()=>{mode=key;show('controls',{source:button});});stage.append(button);
    }
    const custom=document.createElement('button');custom.type='button';custom.disabled=true;custom.className='choice-card lobby-card';custom.innerHTML=`<span class="choice-icon">${icon('<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>')}</span><strong>Кастом</strong>`;countFor(custom,()=>false);stage.append(custom);
+   // Correspondence is a friendly-only page next to Custom; it opens outside the lobby.
+   if(kind==='friendly'){const corr=document.createElement('button');corr.type='button';corr.className='choice-card lobby-card';corr.dataset.mode='correspondence';corr.innerHTML=`<span class="choice-icon">${icon('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M4 7l8 6 8-6"/>')}</span><strong>Переписка</strong>`;countFor(corr,()=>false);corr.addEventListener('click',()=>onOpenPage?.('correspondence'));stage.append(corr);}
   } else {
    for(const control of controls[mode]){
     const button=document.createElement('button');button.type='button';button.className='choice-card time-card lobby-card';button.dataset.control=control;button.innerHTML=`<strong>${control}</strong>`;

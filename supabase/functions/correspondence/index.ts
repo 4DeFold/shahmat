@@ -57,12 +57,20 @@ Deno.serve(async request => {
     }
 
     if (body.action === 'create') {
+      // Games start only between accepted friends. The check runs here, not only in the page.
       const name = typeof body.opponent === 'string' ? body.opponent.trim() : '';
-      if (!usernamePattern.test(name)) return reply({ error: 'Укажите ник соперника (3–24 латинских буквы, цифры или _).' }, 400);
-      const { data: opponent, error: lookupError } = await db.from('profiles').select('id,username').ilike('username', name).maybeSingle();
+      if (!usernamePattern.test(name)) return reply({ error: 'Выберите друга из списка.' }, 400);
+      // Escape LIKE wildcards: "_" is valid in nicknames and must match literally.
+      const literal = name.replace(/[\\%_]/g, (match: string) => '\' + match);
+      const { data: opponent, error: lookupError } = await db.from('profiles').select('id,username').ilike('username', literal).maybeSingle();
       if (lookupError) throw lookupError;
-      if (!opponent) return reply({ error: 'Игрок с таким ником не найден.' }, 404);
+      if (!opponent) return reply({ error: 'Игрок не найден.' }, 404);
       if (opponent.id === me) return reply({ error: 'Нельзя играть с самим собой.' }, 400);
+      const { data: friendship, error: friendError } = await db.from('social_friendships').select('requester')
+        .or(`and(requester.eq.${me},recipient.eq.${opponent.id}),and(requester.eq.${opponent.id},recipient.eq.${me})`)
+        .eq('accepted', true).maybeSingle();
+      if (friendError) throw friendError;
+      if (!friendship) return reply({ error: 'Партию можно начать только с другом.' }, 403);
       const now = Date.now();
       const base = createGame({ whiteId: me, blackId: opponent.id, now });
       // Colours are random so neither player always gets the first move.
