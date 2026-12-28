@@ -17,9 +17,9 @@ test('lobby steps preserve kind and exact time; custom is disabled and back work
   await lobby.activate();const d=dom.window.document;
   assert.equal(d.querySelectorAll('.kind-card').length,2);
   lobby.setSiteOnline(42); assert.equal(d.querySelector('#lobby-site-online-value').textContent,'42'); assert.equal(d.querySelector('#lobby-site-online').hidden,false);
-  d.querySelector('[data-kind=friendly]').click(); assert.equal(d.querySelector('#lobby-site-online').hidden,true);assert.equal(d.querySelectorAll('.choice-card').length,5);assert.equal(d.querySelector('.choice-card:disabled').textContent.includes('Кастом'),true);
+  d.querySelector('[data-kind=friendly]').click(); assert.equal(d.querySelector('#lobby-site-online').hidden,true);assert.equal(d.querySelectorAll('.choice-card').length,6);assert.equal(d.querySelector('.choice-card:disabled').textContent.includes('Кастом'),true);
   d.querySelectorAll('.choice-card')[1].click();assert.equal(d.querySelectorAll('.time-card').length,4);assert.deepEqual(controls.blitz,['3+0','3+2','5+0','5+3']);
-  d.getElementById('lobby-back').click();assert.equal(d.querySelectorAll('.choice-card').length,5);
+  d.getElementById('lobby-back').click();assert.equal(d.querySelectorAll('.choice-card').length,6);
   d.querySelectorAll('.choice-card')[1].click();d.querySelectorAll('.time-card')[1].click();
   assert.deepEqual(selected,{kind:'friendly',mode:'blitz',timeControl:'3+2'});assert.equal(d.getElementById('play-lobby').hidden,true);
  } finally {lobby.destroy();dom.window.close();}
@@ -133,4 +133,25 @@ test('board opens from the selected time card and returns into that same card',(
   const selected=d.querySelector('#lobby-stage [data-control="3+2"]'),reverseCard=records.find(r=>r.el===selected);assert.ok(reverseCard);assert.equal(reverseCard.frames[0].transform,'scale(1.13)');assert.equal(reverseCard.frames.at(-1).transform,'none');assert.equal(reverseCard.options.duration,390);
   const forwardBoard=forward.frames[0],reverseBoard=reverse.frames.at(-1);assert.equal(reverseBoard.transform,forwardBoard.transform);assert.equal(reverse.options.duration,620);assert.equal(reverse.options.delay,75);
  }finally{lobby.destroy();w.close()}
+});
+
+test('Fischer Random sits next to custom in friendly games only',async()=>{
+ const dom=new JSDOM(html,{url:'https://example.com',pretendToBeVisual:true});
+ const w=dom.window,d=w.document;w.matchMedia=()=>({matches:true});
+ const lobby=createPlayLobby({document:d,client:{rpc:async()=>({data:[]})},onChoose:()=>true});
+ try{
+  await lobby.activate();
+  d.querySelector('[data-kind=friendly]').click();
+  const cards=[...d.querySelectorAll('#lobby-stage .choice-card')];
+  assert.equal(cards.length,6,'four modes, Fischer and custom');
+  const fischer=cards.find(card=>card.dataset.mode==='fischer');
+  assert.ok(fischer&&!fischer.disabled,'the Fischer card is playable');
+  assert.equal(fischer.textContent.trim(),'Фишер 960');
+  assert.equal(cards.at(-1).textContent.includes('Кастом'),true,'custom stays last');
+  assert.equal(cards.at(-2),fischer,'Fischer sits right before custom');
+  d.getElementById('lobby-back').click();
+  d.querySelector('[data-kind=rated]').click();
+  assert.equal(d.querySelectorAll('#lobby-stage .choice-card').length,5);
+  assert.equal(d.querySelectorAll('#lobby-stage [data-mode=fischer]').length,0,'rated games stay standard');
+ }finally{lobby.destroy();dom.window.close();}
 });

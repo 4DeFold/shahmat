@@ -1,0 +1,11 @@
+/* Fischer Random table page: everything else comes from play.css. */
+.fischer-page .fischer-note { margin: 0 0 14px; font-size: 13px; line-height: 1.45; opacity: .78; }
+.fischer-page .fischer-note strong { font-family: 'Charis SIL', Georgia, serif; letter-spacing: .04em; text-transform: lowercase; }
+.fischer-page .fischer-actions { display: grid; gap: 8px; margin-bottom: 14px; }
+.fischer-page .fischer-undo { background: none; border: 1px solid var(--line, #333); }
+.fischer-page .fischer-top, .fischer-page .fischer-bottom { min-height: 34px; }
+.fischer-page .fischer-top small, .fischer-page .fischer-bottom small { text-transform: none; letter-spacing: 0; }
+.fischer-page .square.castle-hint::before {
+  content: ''; position: absolute; inset: 12%; border: 2px dashed currentColor; border-radius: 8px; opacity: .5; pointer-events: none;
+}
+.fischer-page .status-card .status-dot.is-check { background: #d22f3a; }

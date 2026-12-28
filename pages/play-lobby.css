@@ -92,3 +92,9 @@
 .symbol-rapid {mask-image:url('/icons/rapid.png');-webkit-mask-image:url('/icons/rapid.png')}
 .symbol-classical {mask-image:url('/icons/classical.png');-webkit-mask-image:url('/icons/classical.png')}
 @media(max-width:700px){.choice-icon{width:min(100%,48px);height:min(100%,48px)}}
+
+/* Friendly games carry one extra card (Фишер 960), so the mode grid grows. */
+.stage-modes:has([data-mode=fischer]) {grid-template-columns:repeat(6,minmax(0,1fr))}
+@media(max-width:700px){
+ .stage-modes:has([data-mode=fischer]) {grid-template-rows:repeat(6,minmax(0,1fr))}
+}

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Шахматы Фишера — shahmat.xyz</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/pages/play.css">
+  <link rel="stylesheet" href="/pages/board-layout.css">
+  <link rel="stylesheet" href="/pages/chess960.css">
+  <script type="module" src="/motion/frame.js"></script>
+  <script type="module" src="/pages/chess960-page.js"></script>
+</head>
+<body class="demo-page fischer-page">
+  <div class="game-shell">
+    <header class="game-header">
+      <a class="brand" href="/" aria-label="shahmat.xyz — на главную"><span>shah</span>mat.xyz</a>
+      <a class="back" href="/game">← К товарищеским</a>
+    </header>
+    <main class="game-layout">
+      <section class="board-section" aria-labelledby="game-title">
+        <div class="game-heading"><h1 id="game-title">Шахматы Фишера<span>.</span></h1></div>
+        <div class="player-row fischer-top">
+          <span class="player-info"><span class="player-name-line"><strong>Чёрные</strong><small id="black-castling">рокировки: —</small></span></span>
+        </div>
+        <div class="board-frame">
+          <div class="board" id="fischer-board" role="group" aria-label="Доска шахмат Фишера. Выберите фигуру, затем клетку. Рокировка: король на клетку или на свою ладью."></div>
+        </div>
+        <div class="player-row fischer-bottom">
+          <span class="player-info"><span class="player-name-line"><strong>Белые</strong><small id="white-castling">рокировки: —</small></span></span>
+        </div>
+      </section>
+      <aside class="game-panel" aria-label="Информация о партии">
+        <div class="status-card"><span class="status-dot"></span><div><p id="status" role="status" aria-live="polite">Ход белых</p></div></div>
+        <p class="fischer-note">Товарищеский режим: игра вдвоём за одним устройством, без рейтинга. Расстановка случайная — <strong id="back-rank">—</strong>.</p>
+        <div class="promotion" id="promotion" hidden>
+          <p>Выберите фигуру для превращения пешки:</p>
+          <div class="promotion-options" id="promotion-options"></div>
+        </div>
+        <div class="fischer-actions">
+          <button type="button" class="new-game" id="new-position">Новая расстановка <span>↗</span></button>
+          <button type="button" class="new-game fischer-undo" id="undo-move">Отменить ход</button>
+        </div>
+        <div class="moves">
+          <div class="moves-header"><span>ХОДЫ</span><span id="move-count">00</span></div>
+          <ol id="move-list" aria-label="История ходов"></ol>
+          <p id="empty-moves">Пока нет ходов</p>
+        </div>
+      </aside>
+    </main>
+  </div>
+</body>
+</html>

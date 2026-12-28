@@ -263,6 +263,8 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
     const button=document.createElement('button');button.type='button';button.className='choice-card lobby-card';button.dataset.mode=key;button.innerHTML=`<span class="choice-icon">${data.icon}</span><strong>${data.name}</strong>`;
     countFor(button,row=>row.kind===kind&&row.mode===key);button.addEventListener('click',()=>{mode=key;show('controls',{source:button});});stage.append(button);
    }
+   // Fischer Random is a casual table: friendly games only, no matchmaking.
+   if(kind==='friendly'){const fischer=document.createElement('button');fischer.type='button';fischer.className='choice-card lobby-card';fischer.dataset.mode='fischer';fischer.innerHTML=`<span class="choice-icon">${icon('<path d="M5 4h14M6 4v16M18 4v16M9 20h6M9 8h6"/>')}</span><strong>Фишер 960</strong>`;fischer.addEventListener('click',()=>{const view=win.top&&win.top!==win?win.top:win;view.location.href='/chess960';});stage.append(fischer);}
    const custom=document.createElement('button');custom.type='button';custom.disabled=true;custom.className='choice-card lobby-card';custom.innerHTML=`<span class="choice-icon">${icon('<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>')}</span><strong>Кастом</strong>`;countFor(custom,()=>false);stage.append(custom);
   } else {
    for(const control of controls[mode]){

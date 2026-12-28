@@ -32,7 +32,11 @@ blitz, rapid and classical, with four time controls per category. Search pairs
 distinct authenticated users in the same kind/category/control. The Supabase
 `matchplay` Edge Function validates legal moves with chess.js; transactional SQL
 serializes matching and updates clocks using server time. Friendly games do not
-affect ratings. An active match resumes on return; there is no automatic bot
+affect ratings. Next to «Кастом» the friendly screen offers «Фишер 960»: a casual
+Fischer Random table at `/chess960` for two players on one device. The first and
+eighth ranks are shuffled by the 960 rules (bishops on opposite colours, the king
+between the rooks, Black mirroring White), castling is played from the Fischer
+positions, and nothing is rated, saved or sent to Supabase. An active match resumes on return; there is no automatic bot
 fallback. The guest demo remains an independent local bot game; its move
 history is saved in browser localStorage and clearing browser data removes it.
 In the guest demo, “Новая партия” opens registration. If the game has ended,

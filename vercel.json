@@ -24,6 +24,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/chess960",
+      "destination": "/pages/chess960.html"
+    },
+    {
       "source": "/archive",
       "destination": "/index.html"
     },
