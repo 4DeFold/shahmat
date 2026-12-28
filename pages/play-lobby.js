@@ -267,13 +267,51 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
   } else if(screen==='custom'){
    const fischer=document.createElement('button');fischer.type='button';fischer.className='choice-card lobby-card';fischer.dataset.custom='fischer';
    fischer.innerHTML=`<span class="choice-icon">${icon('<text x="12" y="15.8" text-anchor="middle" fill="currentColor" stroke="none" font-family="system-ui,sans-serif" font-size="11.2" font-weight="800" letter-spacing="-0.4">960</text><rect x="2" y="4.5" width="20" height="15" rx="2.5" stroke-width="1.5"/>')}</span><strong>Шахматы Фишера</strong><span class="lobby-online">10+0</span>`;
+   const ensureFischerFrame=()=>{
+    let frame=document.getElementById('fischer-frame');
+    if(!frame){
+     frame=document.createElement('iframe');frame.id='fischer-frame';frame.src='/fischer';frame.title='Шахматы Фишера';
+     Object.assign(frame.style,{position:'absolute',inset:'0',width:'100%',height:'100%',border:'0',zIndex:'3',background:'var(--bg)',display:'none'});
+     shell.append(frame);
+    }
+    return frame;
+   };
+   ensureFischerFrame();
    fischer.addEventListener('click',()=>{
-    if(reduced()||!fischer.animate){win.location.href='/fischer';return;}
-    const r=fischer.getBoundingClientRect();
-    try{win.sessionStorage?.setItem('shahmat.fischer.originRect',JSON.stringify({left:r.left,top:r.top,width:r.width,height:r.height}));}catch{}
-    const anim=fischer.animate([{opacity:1,transform:'none',filter:'blur(0px)'},{opacity:0,transform:'scale(1.13)',filter:'blur(12px)'}],{duration:360,easing:'cubic-bezier(.22,1,.36,1)',fill:'forwards'});
-    anim.onfinish=()=>{win.location.href='/fischer';};
+    const frame=ensureFischerFrame();
+    const outer=shell.getBoundingClientRect();
+    const snapshot=snapshotStage(fischer);
+    boardOrigin=snapshot&&snapshot.index>=0?{rect:snapshot.rects[snapshot.index]}:null;
+    clear();stopPolling();root.hidden=true;
+    frame.style.display='block';
+    const ease='cubic-bezier(.22,1,.36,1)';
+    if(!reduced()&&frame.animate&&snapshot&&snapshot.index>=0){
+     const origin=snapshot.rects[snapshot.index];
+     snapshot.cards.forEach((card,i)=>animate(card,i===snapshot.index?[{opacity:1,transform:'none',filter:'blur(0px)'},{opacity:0,transform:'scale(1.13)',filter:'blur(12px)'}]:[{opacity:1,transform:'none',filter:'blur(0px)'},{opacity:0,transform:'scale(.96)',filter:'blur(9px)'}],{duration:i===snapshot.index?390:300,easing:ease}));
+     animate(frame,[{transform:rectTransform(outer,origin),opacity:0,filter:'blur(12px)'},{transform:'none',opacity:1,filter:'blur(0px)'}],{duration:620,delay:75,easing:ease});
+    }
    });
+   if(!win.__shahmatFischerListener){
+    win.__shahmatFischerListener=true;
+    win.addEventListener('message',event=>{
+     if(event.origin!==win.location.origin||event.data?.type!=='shahmat-fischer-back')return;
+     const frame=document.getElementById('fischer-frame');
+     if(!frame||frame.style.display==='none')return;
+     const ease='cubic-bezier(.22,1,.36,1)';
+     const outer=shell.getBoundingClientRect();
+     const origin=boardOrigin?.rect;
+     show('custom');
+     const card=stage.querySelector('[data-custom="fischer"]');
+     if(!reduced()&&frame.animate){
+      const anim=frame.animate([{transform:'none',opacity:1,filter:'blur(0px)'},{transform:origin?rectTransform(outer,origin):'scale(.75)',opacity:0,filter:'blur(12px)'}],{duration:420,easing:ease,fill:'forwards'});
+      anim.onfinish=()=>{frame.style.display='none';anim.cancel();};
+      if(card)animate(card,[{opacity:0,transform:'scale(1.13)',filter:'blur(12px)'},{opacity:1,transform:'none',filter:'blur(0px)'}],{duration:390,easing:ease});
+      if(!back.hidden)animate(back,[{opacity:0,transform:'translateY(10px) scale(.96)',filter:'blur(4px)'},{opacity:1,transform:'none',filter:'blur(0px)'}],{duration:380,delay:120,easing:ease});
+     }else{
+      frame.style.display='none';
+     }
+    });
+   }
    stage.append(fischer);
   } else {
    for(const control of controls[mode]){

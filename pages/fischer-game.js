@@ -418,29 +418,11 @@ if (!reducedMotion()) {
 }
 
 $('back-to-lobby').addEventListener('click', () => {
-  const target = window.parent !== window ? '/pages/game.html?screen=custom' : '/game';
-  if (reducedMotion() || window.parent === window) {
-    window.location.href = target;
+  if (window.parent !== window) {
+    window.parent.postMessage({ type: 'shahmat-fischer-back' }, window.location.origin);
     return;
   }
-  const boardArea = document.querySelector('#fischer-game > .board-area');
-  const rail = document.querySelector('#fischer-game > .game-rail');
-  const rect = boardArea?.getBoundingClientRect();
-  try {
-    if (rect) window.sessionStorage?.setItem('shahmat.fischer.returnRect', JSON.stringify({ left: rect.left, top: rect.top, width: rect.width, height: rect.height }));
-  } catch {}
-  const ease = 'cubic-bezier(.22,1,.36,1)';
-  if (rail?.animate) rail.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(12px)', filter: 'blur(6px)' }], { duration: 280, easing: ease, fill: 'forwards' });
-  if (boardArea?.animate && rect) {
-    const to = fischerOriginRect ? rectTransform(rect, fischerOriginRect) : 'scale(.72)';
-    boardArea.animate(
-      [{ transform: 'none', opacity: 1, filter: 'blur(0px)' }, { transform: to, opacity: 0, filter: 'blur(12px)' }],
-      { duration: 390, easing: ease, fill: 'forwards' },
-    );
-    window.setTimeout(() => { window.location.href = target; }, 220);
-  } else {
-    window.location.href = target;
-  }
+  window.location.href = '/game';
 });
 shuffleBtn.addEventListener('click', () => {
   sound.prime();
