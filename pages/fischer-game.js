@@ -383,9 +383,64 @@ board.addEventListener('pointercancel', event => {
 });
 
 // Controls
+let fischerOriginRect = null;
+function rectTransform(from, to) {
+  const dx = to.left + to.width / 2 - from.left - from.width / 2;
+  const dy = to.top + to.height / 2 - from.top - from.height / 2;
+  return `translate(${dx}px, ${dy}px) scale(${to.width / Math.max(from.width, 1)}, ${to.height / Math.max(from.height, 1)})`;
+}
+if (!reducedMotion()) {
+  try {
+    const raw = window.sessionStorage?.getItem('shahmat.fischer.originRect');
+    if (raw) {
+      fischerOriginRect = JSON.parse(raw);
+      window.sessionStorage.removeItem('shahmat.fischer.originRect');
+      const boardArea = document.querySelector('#fischer-game > .board-area');
+      const rail = document.querySelector('#fischer-game > .game-rail');
+      const ease = 'cubic-bezier(.22,1,.36,1)';
+      if (boardArea?.animate) {
+        const end = boardArea.getBoundingClientRect();
+        boardArea.style.animation = 'none';
+        boardArea.animate(
+          [{ transform: rectTransform(end, fischerOriginRect), opacity: 0, filter: 'blur(12px)' }, { transform: 'none', opacity: 1, filter: 'blur(0px)' }],
+          { duration: 620, easing: ease, fill: 'both' },
+        );
+      }
+      if (rail?.animate) {
+        rail.style.animation = 'none';
+        rail.animate(
+          [{ opacity: 0, transform: 'translateX(12px)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }],
+          { duration: 480, delay: 120, easing: ease, fill: 'both' },
+        );
+      }
+    }
+  } catch { /* ignore storage errors */ }
+}
+
 $('back-to-lobby').addEventListener('click', () => {
-  if (window.parent !== window) window.location.href = '/pages/game.html?screen=custom';
-  else window.location.href = '/game';
+  const target = window.parent !== window ? '/pages/game.html?screen=custom' : '/game';
+  if (reducedMotion() || window.parent === window) {
+    window.location.href = target;
+    return;
+  }
+  const boardArea = document.querySelector('#fischer-game > .board-area');
+  const rail = document.querySelector('#fischer-game > .game-rail');
+  const rect = boardArea?.getBoundingClientRect();
+  try {
+    if (rect) window.sessionStorage?.setItem('shahmat.fischer.returnRect', JSON.stringify({ left: rect.left, top: rect.top, width: rect.width, height: rect.height }));
+  } catch {}
+  const ease = 'cubic-bezier(.22,1,.36,1)';
+  if (rail?.animate) rail.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(12px)', filter: 'blur(6px)' }], { duration: 280, easing: ease, fill: 'forwards' });
+  if (boardArea?.animate && rect) {
+    const to = fischerOriginRect ? rectTransform(rect, fischerOriginRect) : 'scale(.72)';
+    const anim = boardArea.animate(
+      [{ transform: 'none', opacity: 1, filter: 'blur(0px)' }, { transform: to, opacity: 0, filter: 'blur(12px)' }],
+      { duration: 380, easing: ease, fill: 'forwards' },
+    );
+    anim.onfinish = () => { window.location.href = target; };
+  } else {
+    window.location.href = target;
+  }
 });
 shuffleBtn.addEventListener('click', () => {
   sound.prime();

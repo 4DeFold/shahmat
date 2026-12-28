@@ -267,7 +267,13 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
   } else if(screen==='custom'){
    const fischer=document.createElement('button');fischer.type='button';fischer.className='choice-card lobby-card';fischer.dataset.custom='fischer';
    fischer.innerHTML=`<span class="choice-icon">${icon('<text x="12" y="15.8" text-anchor="middle" fill="currentColor" stroke="none" font-family="system-ui,sans-serif" font-size="11.2" font-weight="800" letter-spacing="-0.4">960</text><rect x="2" y="4.5" width="20" height="15" rx="2.5" stroke-width="1.5"/>')}</span><strong>Шахматы Фишера</strong><span class="lobby-online">10+0</span>`;
-   fischer.addEventListener('click',()=>{win.location.href='/fischer';});
+   fischer.addEventListener('click',()=>{
+    if(reduced()||!fischer.animate){win.location.href='/fischer';return;}
+    const r=fischer.getBoundingClientRect();
+    try{win.sessionStorage?.setItem('shahmat.fischer.originRect',JSON.stringify({left:r.left,top:r.top,width:r.width,height:r.height}));}catch{}
+    const anim=fischer.animate([{opacity:1,transform:'none',filter:'blur(0px)'},{opacity:0,transform:'scale(1.13)',filter:'blur(12px)'}],{duration:360,easing:'cubic-bezier(.22,1,.36,1)',fill:'forwards'});
+    anim.onfinish=()=>{win.location.href='/fischer';};
+   });
    stage.append(fischer);
   } else {
    for(const control of controls[mode]){
@@ -284,5 +290,13 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
  const onResize=()=>clearTransitions();win.addEventListener('resize',onResize);
  const initialScreen=new URLSearchParams(win.location?.search||'').get('screen');
  show(initialScreen==='custom'?'custom':'kinds');
+ if(initialScreen==='custom'&&!reduced()){
+  let returnRect=null;
+  try{const raw=win.sessionStorage?.getItem('shahmat.fischer.returnRect');if(raw){returnRect=JSON.parse(raw);win.sessionStorage.removeItem('shahmat.fischer.returnRect');}}catch{}
+  const card=stage.querySelector('[data-custom="fischer"]');
+  if(returnRect&&card?.animate){
+   animate(card,[{opacity:0,transform:'scale(1.13)',filter:'blur(12px)'},{opacity:1,transform:'none',filter:'blur(0px)'}],{duration:390,easing:'cubic-bezier(.22,1,.36,1)'});
+  }
+ }
  return {setSiteOnline(value){siteCounter?.set(value);siteOnline?.setAttribute('aria-label', Number.isSafeInteger(value) && value >= 0 ? `Онлайн на сайте: ${value}` : 'Онлайн на сайте: нет соединения');},activate(){active=true;startPolling();return load();},show,showControls,openBoard,setVisible(value){visible=value;if(visible&&!root.hidden){if(screen==='kinds'){void load();startDemos();}startPolling();}else{clearTransitions();clear();stopPolling();}},destroy(){siteCounter?.destroy();disposed=true;root.removeEventListener('pointermove',specular);root.removeEventListener('pointerleave',resetSpecular);win.removeEventListener('resize',onResize);clear();clearTransitions();stopPolling();counters.forEach(x=>x.counter.destroy());}};
 }
