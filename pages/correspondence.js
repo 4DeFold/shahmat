@@ -3,6 +3,9 @@
 import { createClient } from '@supabase/supabase-js';
 import { Chess } from 'chess.js';
 import { setBoardPiece } from './board-pieces.js';
+// Same theme and piece-set setup as the game page: applies the account's palette and
+// re-renders boards when the piece set changes or a downloaded set becomes ready.
+import './game-theme.js';
 import { REASON_TEXT, START_FEN } from '../supabase/functions/_shared/correspondence-rules.js';
 
 const $ = id => document.getElementById(id);
@@ -298,6 +301,16 @@ $('corr-start').addEventListener('click', async () => {
     $('corr-start').disabled = false;
   } finally {
     state.busy = false;
+  }
+});
+
+// The dashboard sends the account palette colours; apply them like the game page does.
+window.addEventListener('message', event => {
+  if (event.origin !== window.location.origin || event.data?.type !== 'shahmat-appearance') return;
+  const names = { '--page-background': '--bg', '--foreground': '--ink', '--surface': '--surface', '--surface-raised': '--surface-alt', '--line': '--line', '--button-background': '--control', '--button-text': '--control-ink', '--accent': '--accent', '--board-light': '--board-light', '--board-dark': '--board-dark', '--clock-white': '--clock-white', '--clock-black': '--clock-black' };
+  for (const [name, target] of Object.entries(names)) {
+    const value = event.data.colors?.[name];
+    if (typeof value === 'string' && value) document.documentElement.style.setProperty(target, value);
   }
 });
 
