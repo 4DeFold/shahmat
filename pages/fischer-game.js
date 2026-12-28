@@ -157,6 +157,9 @@ function renderBoard(animatedMove = null, transitions = [], captureMove = animat
   });
   renderThreats(shown, chess.turn(), boardView, threatKeys);
   renderCaptures(shown, 'w', $('white-captured'), $('black-captured'), { board, move: captureMove, direction });
+  if (board.classList.contains('waiting') && started) void board.offsetWidth;
+  board.classList.toggle('waiting', !started);
+  board.classList.add('ready');
 }
 
 // Smooth FLIP animation for back-rank pieces shuffling to a new Chess960 setup.

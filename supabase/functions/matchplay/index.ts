@@ -7,7 +7,7 @@ const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const squarePattern = /^[a-h][1-8]$/;
-const modes = new Set(['bullet', 'blitz', 'rapid', 'classical']);
+const modes = new Set(['bullet', 'blitz', 'rapid', 'classical', 'fischer']);
 
 Deno.serve(async request => {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
@@ -42,7 +42,7 @@ Deno.serve(async request => {
       if (!modes.has(body.mode)) return reply({ error: 'Выберите режим.' }, 400);
       if (body.timeControl != null && (typeof body.timeControl !== 'string' || !/^(1|2|3|5|10|15|30|60)(\+(0|1|2|3|5|10|20|40))?$/.test(body.timeControl))) return reply({ error: 'Неверный контроль времени.' }, 400);
       if (body.gameKind != null && !['rated','friendly'].includes(body.gameKind)) return reply({ error: 'Неверный тип партии.' }, 400);
-      const defaults: Record<string,string> = {bullet:'1',blitz:'3',rapid:'10',classical:'60'};
+      const defaults: Record<string,string> = {bullet:'1',blitz:'3',rapid:'10',classical:'60',fischer:'10'};
       const result = body.gameKind != null
         ? await rpc('online_find_kind', {p_user:user,p_mode:body.mode,p_control:body.timeControl ?? defaults[body.mode],p_kind:body.gameKind})
         : await rpc('online_find', { p_user: user, p_mode: body.mode, ...(body.timeControl != null ? { p_control: body.timeControl } : {}) });
@@ -64,7 +64,7 @@ Deno.serve(async request => {
     if (body.action !== 'move' || !squarePattern.test(body.from || '') || !squarePattern.test(body.to || '') || !Number.isSafeInteger(body.version) || (body.promotion != null && !['q','r','b','n'].includes(body.promotion))) return reply({ error: 'Неверный ход.' }, 400);
     if (snapshot.status !== 'active' || snapshot.version !== body.version) return reply({ game: snapshot });
     if ((snapshot.turn === 'w' ? snapshot.white_id : snapshot.black_id) !== user) return reply({ error: 'Сейчас ход соперника.' }, 409);
-    const chess = new Chess();
+    const chess = new Chess(snapshot.initial_fen || undefined);
     for (const san of snapshot.moves) chess.move(san);
     let move;
     try { move = chess.move({ from: body.from, to: body.to, ...(body.promotion ? { promotion: body.promotion } : {}) }); }
