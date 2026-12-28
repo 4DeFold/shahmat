@@ -55,7 +55,7 @@
 #archive-analysis-content .review-panel { margin-top:12px; }
 @media (max-width:700px) {
   #archive-app:has(.archive-detail:not([hidden])) .archive-main { padding:0 18px 0 4px; }
-  #archive-app:has(.archive-detail:not([hidden])) .game-rail { max-height:26dvh; padding:4px 8px; }
+  #archive-app:has(.archive-detail:not([hidden])) .game-rail { max-height:28dvh; padding:4px 8px; }
   #archive-app #archive-history .moves { margin-top:4px; }
   #archive-app #archive-history .moves-header { display:none; }
   #archive-app #archive-history #move-list { max-height:54px; margin-top:4px; }
