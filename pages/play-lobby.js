@@ -266,7 +266,7 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
    const custom=document.createElement('button');custom.type='button';custom.className='choice-card lobby-card';custom.dataset.mode='custom';custom.innerHTML=`<span class="choice-icon">${icon('<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>')}</span><strong>Кастом</strong>`;custom.addEventListener('click',()=>{show('custom',{source:custom});});stage.append(custom);
   } else if(screen==='custom'){
    const fischer=document.createElement('button');fischer.type='button';fischer.className='choice-card lobby-card';fischer.dataset.custom='fischer';
-   fischer.innerHTML=`<span class="choice-icon">${icon('<path d="M4 7h4l2 10h4l2-10h4M7 4l-3 3 3 3M17 14l3 3-3 3"/>')}</span><strong>Шахматы Фишера</strong><span class="lobby-online">10+0</span>`;
+   fischer.innerHTML=`<span class="choice-icon">${icon('<text x="12" y="15.8" text-anchor="middle" fill="currentColor" stroke="none" font-family="system-ui,sans-serif" font-size="11.2" font-weight="800" letter-spacing="-0.4">960</text><rect x="2" y="4.5" width="20" height="15" rx="2.5" stroke-width="1.5"/>')}</span><strong>Шахматы Фишера</strong><span class="lobby-online">10+0</span>`;
    fischer.addEventListener('click',()=>{win.location.href='/fischer';});
    stage.append(fischer);
   } else {
@@ -282,6 +282,7 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
  function showControls(selection){if(selection && controls[selection.mode] && ['friendly','rated'].includes(selection.kind)){kind=selection.kind;mode=selection.mode;selectedTime=selection.timeControl;}if(mode)show('controls',{fromBoard:true});else show('kinds',{fromBoard:true});}
  back.addEventListener('click',()=>show(screen==='controls'||screen==='custom'?'modes':'kinds',{backwards:true}));
  const onResize=()=>clearTransitions();win.addEventListener('resize',onResize);
- show('kinds');
+ const initialScreen=new URLSearchParams(win.location?.search||'').get('screen');
+ show(initialScreen==='custom'?'custom':'kinds');
  return {setSiteOnline(value){siteCounter?.set(value);siteOnline?.setAttribute('aria-label', Number.isSafeInteger(value) && value >= 0 ? `Онлайн на сайте: ${value}` : 'Онлайн на сайте: нет соединения');},activate(){active=true;startPolling();return load();},show,showControls,openBoard,setVisible(value){visible=value;if(visible&&!root.hidden){if(screen==='kinds'){void load();startDemos();}startPolling();}else{clearTransitions();clear();stopPolling();}},destroy(){siteCounter?.destroy();disposed=true;root.removeEventListener('pointermove',specular);root.removeEventListener('pointerleave',resetSpecular);win.removeEventListener('resize',onResize);clear();clearTransitions();stopPolling();counters.forEach(x=>x.counter.destroy());}};
 }

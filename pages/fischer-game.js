@@ -384,7 +384,7 @@ board.addEventListener('pointercancel', event => {
 
 // Controls
 $('back-to-lobby').addEventListener('click', () => {
-  if (window.parent !== window) window.location.href = '/pages/game.html';
+  if (window.parent !== window) window.location.href = '/pages/game.html?screen=custom';
   else window.location.href = '/game';
 });
 shuffleBtn.addEventListener('click', () => {
