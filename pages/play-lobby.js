@@ -267,12 +267,25 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
   } else if(screen==='custom'){
    const fischer=document.createElement('button');fischer.type='button';fischer.className='choice-card lobby-card';fischer.dataset.custom='fischer';
    fischer.innerHTML=`<span class="choice-icon">${icon('<text x="12" y="15.8" text-anchor="middle" fill="currentColor" stroke="none" font-family="system-ui,sans-serif" font-size="11.2" font-weight="800" letter-spacing="-0.4">960</text><rect x="2" y="4.5" width="20" height="15" rx="2.5" stroke-width="1.5"/>')}</span><strong>Шахматы Фишера</strong><span class="lobby-online">10+0</span>`;
+   const syncFischerTheme=frame=>{
+    try{
+     const src=win.getComputedStyle(document.documentElement),dst=frame?.contentDocument?.documentElement;
+     if(!dst)return;
+     for(const name of ['--bg','--ink','--surface','--surface-alt','--line','--control','--control-ink','--accent','--board-light','--board-dark','--clock-white','--clock-black']){
+      const val=src.getPropertyValue(name);
+      if(val)dst.style.setProperty(name,val.trim());
+     }
+    }catch{}
+   };
    const ensureFischerFrame=()=>{
     let frame=document.getElementById('fischer-frame');
     if(!frame){
      frame=document.createElement('iframe');frame.id='fischer-frame';frame.src='/fischer';frame.title='Шахматы Фишера';
      Object.assign(frame.style,{position:'absolute',inset:'0',width:'100%',height:'100%',border:'0',zIndex:'3',background:'var(--bg)',display:'none'});
+     frame.addEventListener('load',()=>syncFischerTheme(frame));
      shell.append(frame);
+    }else{
+     syncFischerTheme(frame);
     }
     return frame;
    };
