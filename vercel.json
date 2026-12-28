@@ -24,6 +24,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/fischer",
+      "destination": "/pages/fischer-game.html"
+    },
+    {
       "source": "/archive",
       "destination": "/index.html"
     },

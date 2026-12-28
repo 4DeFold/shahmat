@@ -149,7 +149,7 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
   if(!snapshot)return;
   const cards=[...stage.children],ease='cubic-bezier(.22,1,.36,1)';
   if(backwards){
-   const parent=next==='kinds'?stage.querySelector(`[data-kind="${kind}"]`):stage.querySelector(`[data-mode="${mode}"]`);
+   const parent=next==='kinds'?stage.querySelector(`[data-kind="${kind}"]`):next==='custom'?stage.querySelector('[data-custom="fischer"]'):stage.querySelector(`[data-mode="${mode||'custom'}"]`);
    if(!parent)return;
    const target=parent.getBoundingClientRect();
    snapshot.cards.forEach((card,i)=>animate(card,[
@@ -224,7 +224,7 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
   if(reduced()||event.pointerType==='touch')return;const card=event.currentTarget===back?back:event.target.closest('.lobby-card');if(!card||card.disabled)return;
   const r=card.getBoundingClientRect();if(!r.width||!r.height)return;
   const x=Math.max(0,Math.min(r.width,event.clientX-r.left)),y=Math.max(0,Math.min(r.height,event.clientY-r.top));
-  card.style.setProperty('--mx',`${x}px`);card.style.setProperty('--my',`${y}px`);
+  card.style.setProperty('--mx',`${x}px`);card.roperty('--my',`${y}px`);
   card.style.setProperty('--tilt-x',`${(0.5-y/r.height)*3}deg`);card.style.setProperty('--tilt-y',`${(x/r.width-0.5)*3}deg`);
  };
  // Track the edge light on every card in proximity, including disabled options.
@@ -263,7 +263,69 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
     const button=document.createElement('button');button.type='button';button.className='choice-card lobby-card';button.dataset.mode=key;button.innerHTML=`<span class="choice-icon">${data.icon}</span><strong>${data.name}</strong>`;
     countFor(button,row=>row.kind===kind&&row.mode===key);button.addEventListener('click',()=>{mode=key;show('controls',{source:button});});stage.append(button);
    }
-   const custom=document.createElement('button');custom.type='button';custom.disabled=true;custom.className='choice-card lobby-card';custom.innerHTML=`<span class="choice-icon">${icon('<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>')}</span><strong>Кастом</strong>`;countFor(custom,()=>false);stage.append(custom);
+   const custom=document.createElement('button');custom.type='button';custom.className='choice-card lobby-card';custom.dataset.mode='custom';custom.innerHTML=`<span class="choice-icon">${icon('<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>')}</span><strong>Кастом</strong>`;custom.addEventListener('click',()=>{show('custom',{source:custom});});stage.append(custom);
+  } else if(screen==='custom'){
+   const fischer=document.createElement('button');fischer.type='button';fischer.className='choice-card lobby-card';fischer.dataset.custom='fischer';
+   fischer.innerHTML=`<span class="choice-icon">${icon('<text x="12" y="15.8" text-anchor="middle" fill="currentColor" stroke="none" font-family="system-ui,sans-serif" font-size="11.2" font-weight="800" letter-spacing="-0.4">960</text><rect x="2" y="4.5" width="20" height="15" rx="2.5" stroke-width="1.5"/>')}</span><strong>Шахматы Фишера</strong><span class="lobby-online">10+0</span>`;
+   const syncFischerTheme=frame=>{
+    try{
+     const src=win.getComputedStyle(document.documentElement),dst=frame?.contentDocument?.documentElement;
+     if(!dst)return;
+     for(const name of ['--bg','--ink','--surface','--surface-alt','--line','--control','--control-ink','--accent','--board-light','--board-dark','--clock-white','--clock-black']){
+      const val=src.getPropertyValue(name);
+      if(val)dst.style.setProperty(name,val.trim());
+     }
+    }catch{}
+   };
+   const ensureFischerFrame=()=>{
+    let frame=document.getElementById('fischer-frame');
+    if(!frame){
+     frame=document.createElement('iframe');frame.id='fischer-frame';frame.src='/fischer';frame.title='Шахматы Фишера';
+     Object.assign(frame.style,{position:'absolute',inset:'0',width:'100%',height:'100%',border:'0',zIndex:'3',background:'var(--bg)',display:'none'});
+     frame.addEventListener('load',()=>syncFischerTheme(frame));
+     shell.append(frame);
+    }else{
+     syncFischerTheme(frame);
+    }
+    return frame;
+   };
+   ensureFischerFrame();
+   fischer.addEventListener('click',()=>{
+    const frame=ensureFischerFrame();
+    const outer=shell.getBoundingClientRect();
+    const snapshot=snapshotStage(fischer);
+    boardOrigin=snapshot&&snapshot.index>=0?{rect:snapshot.rects[snapshot.index]}:null;
+    clear();stopPolling();root.hidden=true;
+    frame.style.display='block';
+    const ease='cubic-bezier(.22,1,.36,1)';
+    if(!reduced()&&frame.animate&&snapshot&&snapshot.index>=0){
+     const origin=snapshot.rects[snapshot.index];
+     snapshot.cards.forEach((card,i)=>animate(card,i===snapshot.index?[{opacity:1,transform:'none',filter:'blur(0px)'},{opacity:0,transform:'scale(1.13)',filter:'blur(12px)'}]:[{opacity:1,transform:'none',filter:'blur(0px)'},{opacity:0,transform:'scale(.96)',filter:'blur(9px)'}],{duration:i===snapshot.index?390:300,easing:ease}));
+     animate(frame,[{transform:rectTransform(outer,origin),opacity:0,filter:'blur(12px)'},{transform:'none',opacity:1,filter:'blur(0px)'}],{duration:620,delay:75,easing:ease});
+    }
+   });
+   if(!win.__shahmatFischerListener){
+    win.__shahmatFischerListener=true;
+    win.addEventListener('message',event=>{
+     if(event.origin!==win.location.origin||event.data?.type!=='shahmat-fischer-back')return;
+     const frame=document.getElementById('fischer-frame');
+     if(!frame||frame.style.display==='none')return;
+     const ease='cubic-bezier(.22,1,.36,1)';
+     const outer=shell.getBoundingClientRect();
+     const origin=boardOrigin?.rect;
+     show('custom');
+     const card=stage.querySelector('[data-custom="fischer"]');
+     if(!reduced()&&frame.animate){
+      const anim=frame.animate([{transform:'none',opacity:1,filter:'blur(0px)'},{transform:origin?rectTransform(outer,origin):'scale(.75)',opacity:0,filter:'blur(12px)'}],{duration:420,easing:ease,fill:'forwards'});
+      anim.onfinish=()=>{frame.style.display='none';anim.cancel();};
+      if(card)animate(card,[{opacity:0,transform:'scale(1.13)',filter:'blur(12px)'},{opacity:1,transform:'none',filter:'blur(0px)'}],{duration:390,easing:ease});
+      if(!back.hidden)animate(back,[{opacity:0,transform:'translateY(10px) scale(.96)',filter:'blur(4px)'},{opacity:1,transform:'none',filter:'blur(0px)'}],{duration:380,delay:120,easing:ease});
+     }else{
+      frame.style.display='none';
+     }
+    });
+   }
+   stage.append(fischer);
   } else {
    for(const control of controls[mode]){
     const button=document.createElement('button');button.type='button';button.className='choice-card time-card lobby-card';button.dataset.control=control;button.innerHTML=`<strong>${control}</strong>`;
@@ -275,8 +337,19 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
  }
  function openBoard(source=null){if(root.hidden)return;clearTransitions();const snapshot=source?snapshotStage(source):null;boardOrigin=snapshot&&snapshot.index>=0?{rect:snapshot.rects[snapshot.index]}:null;clear();stopPolling();root.hidden=true;shell.classList.remove('lobby-open');animateBoardForward(snapshot);onOpenBoard?.();}
  function showControls(selection){if(selection && controls[selection.mode] && ['friendly','rated'].includes(selection.kind)){kind=selection.kind;mode=selection.mode;selectedTime=selection.timeControl;}if(mode)show('controls',{fromBoard:true});else show('kinds',{fromBoard:true});}
- back.addEventListener('click',()=>show(screen==='controls'?'modes':'kinds',{backwards:true}));
+ back.addEventListener('click',()=>{if(screen==='custom')mode='custom';show(screen==='controls'||screen==='custom'?'modes':'kinds',{backwards:true});});
  const onResize=()=>clearTransitions();win.addEventListener('resize',onResize);
- show('kinds');
+ const initialScreen=new URLSearchParams(win.location?.search||'').get('screen');
+ show(initialScreen==='custom'?'custom':'kinds');
+ if(initialScreen==='custom'&&!reduced()){
+  let returnRect=null;
+  try{const raw=win.sessionStorage?.getItem('shahmat.fischer.returnRect');if(raw){returnRect=JSON.parse(raw);win.sessionStorage.removeItem('shahmat.fischer.returnRect');}}catch{}
+  const card=stage.querySelector('[data-custom="fischer"]');
+  if(returnRect&&card?.animate){
+   const ease='cubic-bezier(.22,1,.36,1)';
+   animate(card,[{opacity:0,transform:'scale(1.13)',filter:'blur(12px)'},{opacity:1,transform:'none',filter:'blur(0px)'}],{duration:390,easing:ease});
+   if(!back.hidden)animate(back,[{opacity:0,transform:'translateY(10px) scale(.96)',filter:'blur(4px)'},{opacity:1,transform:'none',filter:'blur(0px)'}],{duration:380,delay:120,easing:ease});
+  }
+ }
  return {setSiteOnline(value){siteCounter?.set(value);siteOnline?.setAttribute('aria-label', Number.isSafeInteger(value) && value >= 0 ? `Онлайн на сайте: ${value}` : 'Онлайн на сайте: нет соединения');},activate(){active=true;startPolling();return load();},show,showControls,openBoard,setVisible(value){visible=value;if(visible&&!root.hidden){if(screen==='kinds'){void load();startDemos();}startPolling();}else{clearTransitions();clear();stopPolling();}},destroy(){siteCounter?.destroy();disposed=true;root.removeEventListener('pointermove',specular);root.removeEventListener('pointerleave',resetSpecular);win.removeEventListener('resize',onResize);clear();clearTransitions();stopPolling();counters.forEach(x=>x.counter.destroy());}};
 }

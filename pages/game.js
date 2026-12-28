@@ -66,5 +66,12 @@ if (window.parent !== window) {
       const value = event.data.colors?.[name];
       if (typeof value === 'string' && value) document.documentElement.style.setProperty(target, value);
     }
+    const fischerFrame = document.getElementById('fischer-frame');
+    if (fischerFrame?.contentDocument?.documentElement) {
+      for (const [name, target] of Object.entries(names)) {
+        const value = event.data.colors?.[name];
+        if (typeof value === 'string' && value) fischerFrame.contentDocument.documentElement.style.setProperty(target, value);
+      }
+    }
   });
 }
