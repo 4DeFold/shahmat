@@ -74,8 +74,9 @@ for(const name of requested){
    });
    await page.goto(`${base}/home`);await page.locator('#dashboard-home').waitFor({state:'visible'});
    assert.equal(await page.locator('#dashboard-home a[data-page]').count(),6);
-   assert.equal(await page.locator('.home-poster').getAttribute('href'),'/clans');
-   await page.waitForFunction(()=>document.querySelector('.home-poster img')?.naturalWidth>0);
+   assert.equal(await page.locator('.home-poster [data-page="clans"]').getAttribute('href'),'/clans');
+   assert.equal(await page.locator('.home-poster [data-poster-slide]').count(),2);
+   await page.waitForFunction(()=>[...document.querySelectorAll('.home-poster img')].every(img=>img.naturalWidth>0));
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${name} home: horizontal overflow`);
    const homeFit=await page.evaluate(()=>({scroll:document.documentElement.scrollHeight,height:innerHeight,rects:[...document.querySelectorAll('#dashboard-home a[data-page], #dashboard-home h2, .home-poster')].map(el=>{const r=el.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right}})}));
    assert.ok(homeFit.scroll<=homeFit.height+1 && homeFit.rects.every(r=>r.top>=0&&r.bottom<=homeFit.height+1&&r.left>=0&&r.right<=viewport.width+1),`${name} ${viewport.width} home fit ${JSON.stringify(homeFit)}`);

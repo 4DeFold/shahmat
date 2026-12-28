@@ -1167,3 +1167,47 @@ body.startup-ready #landing-screen:not([hidden]) .hero-reveal--tail { animation-
 .rating-clan-self {width:100%;color:inherit;text-align:left;cursor:pointer}
 .rating-clan-self:focus-visible,.rating-row[data-clan-id]:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
 .rating-clan-self-avatar {display:block;flex:none}
+
+/* Home poster banner: the Chess Club poster and the "youre excused" meme take
+   turns inside the same frame. The poster photo keeps driving the layout, the
+   meme is painted on top of it and both slides shift sideways when they swap. */
+.home-poster[data-poster-banner] {position:relative;isolation:isolate}
+#dashboard-home .home-poster[data-poster-banner] .home-poster-slide {
+  transition:opacity .55s ease,translate .8s cubic-bezier(.16,1,.3,1),scale .6s cubic-bezier(.16,1,.3,1),filter .6s ease;
+}
+.home-poster[data-active="1"] .home-poster-slide--club {opacity:0;translate:-18% 0}
+.home-poster[data-active="0"] .home-poster-slide--meme {opacity:0;translate:18% 0}
+.home-poster-slide--meme {
+  position:absolute;inset:0;z-index:1;margin:0;pointer-events:none;
+  display:flex;align-items:center;justify-content:center;
+}
+.home-poster[data-active="1"] .home-poster-slide--meme {pointer-events:auto}
+/* The panel mirrors the footprint of the poster photo, so both frames match. */
+.home-poster-meme-panel {
+  display:grid;place-items:center;height:100%;width:auto;max-width:100%;
+  aspect-ratio:814/1280;padding:clamp(6px,4%,16px);
+  background:radial-gradient(125% 95% at 50% 6%,#33191d 0%,#160d0f 52%,#080607 100%);
+  box-shadow:inset 0 0 0 1px #ffffff14,0 12px 32px #0003;
+}
+.home-poster-slide--meme img {
+  display:block;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;
+  box-shadow:0 10px 26px #0009;
+}
+.home-poster-link {position:absolute;inset:0;z-index:2;border-radius:inherit}
+.home-poster[data-active="1"] .home-poster-link {pointer-events:none}
+.home-poster-link:focus-visible {outline:2px solid var(--accent);outline-offset:-3px}
+.home-poster-dots {
+  position:absolute;left:50%;bottom:clamp(7px,3%,13px);translate:-50% 0;z-index:3;
+  display:flex;gap:2px;padding:3px 5px;border-radius:999px;
+  background:color-mix(in srgb,var(--page-background) 76%,transparent);
+  border:1px solid color-mix(in srgb,var(--foreground) 14%,transparent);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+}
+.home-poster-dot {display:grid;place-items:center;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
+.home-poster-dot::before {content:"";width:6px;height:6px;border-radius:50%;background:color-mix(in srgb,var(--foreground) 34%,transparent);transition:background .3s ease,scale .3s ease}
+.home-poster-dot[aria-current="true"]::before {background:var(--foreground);scale:1.2}
+.home-poster-dot:focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+@media(prefers-reduced-motion:reduce){
+  #dashboard-home .home-poster[data-poster-banner] .home-poster-slide {transition:opacity .25s ease;translate:none}
+  .home-poster-dot::before {transition:none}
+}
