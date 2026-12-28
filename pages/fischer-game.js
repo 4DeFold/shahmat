@@ -179,13 +179,15 @@ function animateRankShuffle(oldRank, newRank) {
       const img = squareEl?.querySelector('.piece');
       if (!img?.animate) continue;
       const dx = (fromFile - toFile) * 100;
+      const lift = rankNum === 1 ? -14 : 14;
       img.classList.add('is-shuffling');
       const anim = img.animate(
         [
-          { transform: `translate3d(${dx}%, 0, 0) scale(1.06)`, filter: 'drop-shadow(0 6px 8px #0003)' },
-          { transform: 'translate3d(0, 0, 0) scale(1)', filter: 'drop-shadow(0 0 0 transparent)' },
+          { transform: `translate3d(${dx}%, 0, 0) scale(1.04)`, filter: 'drop-shadow(0 4px 6px #0002)', offset: 0 },
+          { transform: `translate3d(${dx * 0.4}%, ${lift}%, 0) scale(1.12)`, filter: 'drop-shadow(0 12px 14px #0003)', offset: 0.45 },
+          { transform: 'translate3d(0, 0, 0) scale(1)', filter: 'drop-shadow(0 0 0 transparent)', offset: 1 },
         ],
-        { duration: 520, delay: toFile * 18, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'both' },
+        { duration: 640, delay: toFile * 22, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'both' },
       );
       anim.onfinish = () => {
         img.classList.remove('is-shuffling');
@@ -382,8 +384,8 @@ board.addEventListener('pointercancel', event => {
 
 // Controls
 $('back-to-lobby').addEventListener('click', () => {
-  if (window.location.pathname === '/fischer') window.location.href = '/game';
-  else window.location.href = '/pages/game.html';
+  if (window.parent !== window) window.location.href = '/pages/game.html';
+  else window.location.href = '/game';
 });
 shuffleBtn.addEventListener('click', () => {
   sound.prime();
