@@ -75,6 +75,7 @@ function updateControls() {
   shuffleBtn.disabled = shuffling;
   newGameBtn.hidden = !finished;
   resignControl.hidden = !started || finished;
+  $('moves').hidden = !started && !finished;
   searchLoader.setVisible(searching);
 }
 
