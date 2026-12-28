@@ -37,7 +37,14 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function holdAnimation(el,frames,options) {
   if(motion.matches || !el.animate) return null;
   const animation=el.animate(frames,{...options,fill:'forwards'});
-  await animation.finished.catch(()=>{}); return animation;
+  // The measured endpoints stop being valid when the viewport changes. Finish
+  // promptly instead of flying to an obsolete location and jumping on handoff.
+  const finish=()=>{ try { animation.finish(); } catch { animation.cancel(); } };
+  window.addEventListener('resize',finish);
+  motion.addEventListener('change',finish);
+  try { await animation.finished.catch(()=>{}); }
+  finally { window.removeEventListener('resize',finish); motion.removeEventListener('change',finish); }
+  return animation;
 }
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 function cleanBoardClone(source) {

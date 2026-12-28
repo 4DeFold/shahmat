@@ -22,7 +22,7 @@ try {
    return route.fulfill({json:{game:null}});
   });
   await page.goto(`${base}/bot`); await page.locator('#page-bot').waitFor({state:'visible'});
-  const nav=await page.locator('.sidebar-nav [data-page]').evaluateAll(els=>els.map(el=>el.dataset.page)); assert.deepEqual(nav,['game','bot','puzzles','rating','friends','clans','watch','archive']);
+  const nav=await page.locator('.sidebar-nav [data-page]').evaluateAll(els=>els.map(el=>el.dataset.page)); assert.deepEqual(nav,['game','bot','puzzles','rating','friends','clans','world','watch','archive']);
   const frame=page.frameLocator('#bot-game-frame'); await frame.locator('#bot-play:not([disabled])').waitFor({timeout:20000});
   assert.equal(await frame.locator('#orbit-stage .orbit-board').count(),8);
   assert.equal(await frame.locator('.orbit-stage').count(),6);
@@ -133,6 +133,21 @@ try {
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('shahmat.bot-games.v1.12345678-1234-1234-1234-123456789012'))?.current===null);
   assert.ok(writes.includes(null),'unfinished game was deleted when returning to selection');
   assert.deepEqual(errors,[]); await page.close();
+ }
+ // Resizing during flight invalidates the measured destination: finish safely
+ // and land on the new layout rather than waiting on stale coordinates.
+ {
+  const p=await browser.newPage({viewport:{width:1100,height:800},reducedMotion:'no-preference'}),errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.addInitScript(value=>{Math.random=()=>.1;localStorage.setItem('sb-eswyxbyddkajysogtglp-auth-token',JSON.stringify(value));},session);
+  await p.route('https://eswyxbyddkajysogtglp.supabase.co/**',route=>{const path=new URL(route.request().url()).pathname;return route.fulfill({json:path==='/auth/v1/user'?user:path==='/rest/v1/profiles'?{username:'Alice'}:path==='/rest/v1/bot_games'?[]:{game:null}});});
+  await p.goto(`${base}/bot`);const f=p.frameLocator('#bot-game-frame');await f.locator('#bot-play:not([disabled])').click();
+  await f.locator('.fly-board').waitFor({timeout:10000});
+  await p.setViewportSize({width:900,height:700});
+  await f.locator('#bot-app[data-phase=playing]').waitFor({timeout:2000});
+  await f.locator('.fly-board').waitFor({state:'detached'});
+  assert.equal(await f.locator('#target-board').evaluate(el=>getComputedStyle(el).visibility),'visible');
+  assert.deepEqual(errors,[]);await p.close();
  }
  // The ceiling gradient follows the actual active palette and light/dark mode.
  {

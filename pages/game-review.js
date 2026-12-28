@@ -13,12 +13,12 @@ function remember(fen,value){if(!Number.isFinite(value?.win)||!Number.isFinite(v
 
 // A review is deliberately created only for a finished game, and is stopped
 // whenever its view is hidden. Results are kept in memory for that review only.
-export function createGameReview({document,frame,host,onSelect,createEngine=createReviewEngine}) {
+export function createGameReview({document,frame,host,panelHost=null,onSelect,createEngine=createReviewEngine}) {
  if(!frame||!host)return {start(){},clear(){},setIndex(){},syncHistory(){},refresh(){},setVisible(){},destroy(){}};
  const board=frame.querySelector('.board');const history=host.querySelector('#move-list');
  const bar=document.createElement('div');bar.className='review-bar';bar.hidden=true;bar.setAttribute('role','img');
  const white=document.createElement('span');white.className='review-bar-white';bar.append(white);frame.append(bar);
- const panel=document.createElement('section');panel.className='review-panel';panel.hidden=true;panel.setAttribute('aria-label','Анализ партии');const movesBlock=host.querySelector('.moves');if(movesBlock)movesBlock.insertAdjacentElement('afterend',panel);else host.append(panel);
+ const panel=document.createElement('section');panel.className='review-panel';panel.hidden=true;panel.setAttribute('aria-label','Анализ партии');const movesBlock=host.querySelector('.moves');if(panelHost)panelHost.append(panel);else if(movesBlock)movesBlock.insertAdjacentElement('afterend',panel);else host.append(panel);
  const graph=createReviewGraph({document,onSelect});panel.insertAdjacentElement('afterend',graph.element);
  let engine=null,run=0,game=null,index=0,visible=true,destroyed=false,working=false,leaveTimer=null;
  function cancelLeave(){if(leaveTimer!==null){clearTimeout(leaveTimer);leaveTimer=null;}bar.classList.remove('is-leaving');panel.classList.remove('is-leaving');bar.removeAttribute('aria-hidden');panel.removeAttribute('aria-hidden');}
