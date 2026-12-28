@@ -1,0 +1,45 @@
+/* Minimal additions on top of game.css / board-layout.css */
+#fischer-game > .board-area {
+  animation: fischer-board-in .5s cubic-bezier(.22, 1, .36, 1) both;
+}
+#fischer-game > .game-rail {
+  animation: fischer-rail-in .55s cubic-bezier(.22, 1, .36, 1) both;
+}
+#fischer-game .mode-summary {
+  display: block;
+}
+#fischer-game .fischer-player-tag {
+  cursor: default;
+  pointer-events: none;
+}
+#fischer-game .lobby-change {
+  width: 100%;
+  margin: 0 0 10px;
+}
+#fischer-game .new-game {
+  width: 100%;
+}
+#fischer-game .board .piece.is-shuffling {
+  will-change: transform;
+  z-index: 4;
+}
+@keyframes fischer-board-in {
+  from { opacity: 0; transform: scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fischer-rail-in {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: none; }
+}
+@media (max-width: 700px) {
+  @keyframes fischer-rail-in {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #fischer-game > .board-area,
+  #fischer-game > .game-rail {
+    animation: none;
+  }
+}

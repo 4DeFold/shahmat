@@ -149,7 +149,7 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
   if(!snapshot)return;
   const cards=[...stage.children],ease='cubic-bezier(.22,1,.36,1)';
   if(backwards){
-   const parent=next==='kinds'?stage.querySelector(`[data-kind="${kind}"]`):stage.querySelector(`[data-mode="${mode}"]`);
+   const parent=next==='kinds'?stage.querySelector(`[data-kind="${kind}"]`):next==='custom'?stage.querySelector('[data-custom="fischer"]'):stage.querySelector(`[data-mode="${mode}"]`);
    if(!parent)return;
    const target=parent.getBoundingClientRect();
    snapshot.cards.forEach((card,i)=>animate(card,[
@@ -263,7 +263,12 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
     const button=document.createElement('button');button.type='button';button.className='choice-card lobby-card';button.dataset.mode=key;button.innerHTML=`<span class="choice-icon">${data.icon}</span><strong>${data.name}</strong>`;
     countFor(button,row=>row.kind===kind&&row.mode===key);button.addEventListener('click',()=>{mode=key;show('controls',{source:button});});stage.append(button);
    }
-   const custom=document.createElement('button');custom.type='button';custom.disabled=true;custom.className='choice-card lobby-card';custom.innerHTML=`<span class="choice-icon">${icon('<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>')}</span><strong>Кастом</strong>`;countFor(custom,()=>false);stage.append(custom);
+   const custom=document.createElement('button');custom.type='button';custom.className='choice-card lobby-card';custom.dataset.mode='custom';custom.innerHTML=`<span class="choice-icon">${icon('<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>')}</span><strong>Кастом</strong>`;custom.addEventListener('click',()=>{show('custom',{source:custom});});stage.append(custom);
+  } else if(screen==='custom'){
+   const fischer=document.createElement('button');fischer.type='button';fischer.className='choice-card lobby-card';fischer.dataset.custom='fischer';
+   fischer.innerHTML=`<span class="choice-icon">${icon('<path d="M4 7h4l2 10h4l2-10h4M7 4l-3 3 3 3M17 14l3 3-3 3"/>')}</span><strong>Шахматы Фишера</strong><span class="lobby-online">10+0</span>`;
+   fischer.addEventListener('click',()=>{win.location.href='/fischer';});
+   stage.append(fischer);
   } else {
    for(const control of controls[mode]){
     const button=document.createElement('button');button.type='button';button.className='choice-card time-card lobby-card';button.dataset.control=control;button.innerHTML=`<strong>${control}</strong>`;
@@ -275,7 +280,7 @@ export function createPlayLobby({document,client,onChoose,onOpenBoard}) {
  }
  function openBoard(source=null){if(root.hidden)return;clearTransitions();const snapshot=source?snapshotStage(source):null;boardOrigin=snapshot&&snapshot.index>=0?{rect:snapshot.rects[snapshot.index]}:null;clear();stopPolling();root.hidden=true;shell.classList.remove('lobby-open');animateBoardForward(snapshot);onOpenBoard?.();}
  function showControls(selection){if(selection && controls[selection.mode] && ['friendly','rated'].includes(selection.kind)){kind=selection.kind;mode=selection.mode;selectedTime=selection.timeControl;}if(mode)show('controls',{fromBoard:true});else show('kinds',{fromBoard:true});}
- back.addEventListener('click',()=>show(screen==='controls'?'modes':'kinds',{backwards:true}));
+ back.addEventListener('click',()=>show(screen==='controls'||screen==='custom'?'modes':'kinds',{backwards:true}));
  const onResize=()=>clearTransitions();win.addEventListener('resize',onResize);
  show('kinds');
  return {setSiteOnline(value){siteCounter?.set(value);siteOnline?.setAttribute('aria-label', Number.isSafeInteger(value) && value >= 0 ? `Онлайн на сайте: ${value}` : 'Онлайн на сайте: нет соединения');},activate(){active=true;startPolling();return load();},show,showControls,openBoard,setVisible(value){visible=value;if(visible&&!root.hidden){if(screen==='kinds'){void load();startDemos();}startPolling();}else{clearTransitions();clear();stopPolling();}},destroy(){siteCounter?.destroy();disposed=true;root.removeEventListener('pointermove',specular);root.removeEventListener('pointerleave',resetSpecular);win.removeEventListener('resize',onResize);clear();clearTransitions();stopPolling();counters.forEach(x=>x.counter.destroy());}};
