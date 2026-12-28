@@ -1,6 +1,6 @@
 /* Correspondence chess: layout only; colours, board and move list come from the site's shared styles. */
-.corr-shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 300px); gap: 24px; align-items: start; padding: 24px; box-sizing: border-box; min-height: 100%; }
-.corr-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); gap: 24px; align-items: start; min-width: 0; }
+.corr-shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 300px); grid-template-rows: minmax(0, 1fr); gap: 24px; padding: 24px; box-sizing: border-box; height: 100%; min-height: 0; overflow: hidden; }
+.corr-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); gap: 24px; align-items: start; min-width: 0; min-height: 0; height: 100%; overflow-y: auto; padding-right: 4px; }
 .corr-board-column { min-width: 0; width: min(100%, 560px); }
 .corr-players { min-height: 34px; display: flex; align-items: center; }
 .corr-player { display: flex; gap: 10px; align-items: baseline; padding: 4px 0; }
@@ -19,7 +19,7 @@
 .corr-secondary { background: none; color: inherit; }
 button:disabled { opacity: .45; cursor: not-allowed; }
 .corr-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.corr-rail { display: grid; gap: 14px; align-content: start; }
+.corr-rail { display: grid; gap: 14px; align-content: start; min-height: 0; height: 100%; overflow-y: auto; }
 .corr-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .corr-item { width: 100%; text-align: left; display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line, #333); border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .corr-item.is-selected { border-color: var(--accent, #2f7d4f); }
@@ -27,6 +27,8 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .corr-notice { margin: 0; font-size: 13px; color: #b3261e; min-height: 1em; }
 .corr-board-column .board .square.check::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 4px #d22f3a; pointer-events: none; }
 @media (max-width: 900px) {
-  .corr-shell, .corr-main { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+  .corr-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; padding: 14px; gap: 14px; }
+  .corr-main { grid-template-columns: minmax(0, 1fr); }
+  .corr-rail { height: auto; max-height: 40vh; }
   .corr-board-column { width: 100%; }
 }
