@@ -8,6 +8,7 @@ import { renderCaptures, renderThreats, cancelCaptureFlights } from './board-ins
 import { createMoveHistory, historyTransition, historyKeyTarget, historySoundMove } from './move-history.js';
 import { createRollingClock } from './rolling-clock.js';
 import { createGameSound } from './game-sound.js';
+import { createSearchLoader } from './search-loader.js';
 import { setBoardPiece } from './board-pieces.js';
 
 const DEFAULT_TIME_MS = 10 * 60 * 1000; // 10+0
@@ -26,12 +27,15 @@ const board = $('board');
 const promotion = $('promotion');
 const options = $('promotion-options');
 const shuffleBtn = $('shuffle-button');
+const startBtn = $('start-search');
+const cancelBtn = $('cancel-search');
 const newGameBtn = $('new-game');
 const resignControl = $('resign-control');
 const resignDialog = $('resign-dialog');
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const sound = createGameSound(window);
+const searchLoader = createSearchLoader($('search-loader'), window);
 const clocks = {
   w: createRollingClock($('white-clock'), reducedMotion),
   b: createRollingClock($('black-clock'), reducedMotion),
@@ -47,6 +51,7 @@ let selected = null;
 let pending = null;
 let historyIndex = null;
 let started = false;
+let searching = false;
 let finished = false;
 let statusMessage = '';
 let threatKeys = new Set();
@@ -64,10 +69,13 @@ function setStatus(text, urgent = false) {
 }
 
 function updateControls() {
-  shuffleBtn.hidden = started || finished;
+  startBtn.hidden = started || searching || finished;
+  cancelBtn.hidden = !searching;
+  shuffleBtn.hidden = started || searching || finished;
   shuffleBtn.disabled = shuffling;
   newGameBtn.hidden = !finished;
   resignControl.hidden = !started || finished;
+  searchLoader.setVisible(searching);
 }
 
 function drawClocks() {
@@ -182,15 +190,13 @@ function animateRankShuffle(oldRank, newRank) {
       const img = squareEl?.querySelector('.piece');
       if (!img?.animate) continue;
       const dx = (fromFile - toFile) * 100;
-      const lift = rankNum === 1 ? -14 : 14;
       img.classList.add('is-shuffling');
       const anim = img.animate(
         [
-          { transform: `translate3d(${dx}%, 0, 0) scale(1.04)`, filter: 'drop-shadow(0 4px 6px #0002)', offset: 0 },
-          { transform: `translate3d(${dx * 0.4}%, ${lift}%, 0) scale(1.12)`, filter: 'drop-shadow(0 12px 14px #0003)', offset: 0.45 },
-          { transform: 'translate3d(0, 0, 0) scale(1)', filter: 'drop-shadow(0 0 0 transparent)', offset: 1 },
+          { translate: `${dx}% 0`, opacity: 0.72 },
+          { translate: '0 0', opacity: 1 },
         ],
-        { duration: 640, delay: toFile * 22, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'both' },
+        { duration: 520, delay: toFile * 18, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'both' },
       );
       anim.onfinish = () => {
         img.classList.remove('is-shuffling');
@@ -427,6 +433,19 @@ $('back-to-lobby').addEventListener('click', () => {
   }
   window.location.href = '/game';
 });
+startBtn.addEventListener('click', () => {
+  sound.prime();
+  if (started || searching || finished || shuffling) return;
+  searching = true;
+  updateControls();
+  setStatus('Ищем соперника…');
+});
+cancelBtn.addEventListener('click', () => {
+  if (!searching) return;
+  searching = false;
+  updateControls();
+  setStatus('Поиск отменён.');
+});
 shuffleBtn.addEventListener('click', () => {
   sound.prime();
   void shufflePosition(1);
@@ -509,6 +528,7 @@ window.addEventListener('beforeunload', () => {
   annotations.destroy();
   clocks.w.destroy();
   clocks.b.destroy();
+  searchLoader.destroy();
   sound.destroy();
 });
 

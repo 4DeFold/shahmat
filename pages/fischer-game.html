@@ -30,6 +30,7 @@
         <div class="board-with-clocks">
           <div class="board-frame">
             <div class="board waiting" id="board" role="group" aria-label="Шахматная доска. Шахматы Фишера." title="ПКМ: отметка или стрелка · Shift, Alt, Ctrl: цвет · ЛКМ: очистить"></div>
+            <div class="search-loader" id="search-loader" hidden aria-hidden="true"><canvas></canvas></div>
           </div>
           <div class="clock-pair" aria-label="Шахматные часы">
             <div class="clock" id="black-clock-card" data-color="b">
@@ -61,7 +62,9 @@
       <div class="rail-content">
         <div class="mode-summary">Шахматы Фишера · 10+0</div>
         <button class="lobby-change" id="back-to-lobby" type="button">← Изменить выбор</button>
-        <button class="new-game" id="shuffle-button" type="button">Перемешать <span>↻</span></button>
+        <button class="new-game" id="start-search" type="button">Начать <span>↗</span></button>
+        <button class="cancel-search" id="cancel-search" type="button" hidden>Отменить поиск</button>
+        <button class="cancel-search" id="shuffle-button" type="button">Перемешать <span>↻</span></button>
         <button class="cancel-search" id="new-game" type="button" hidden>Новая партия</button>
         <div id="resign-control" hidden><button class="leave-game" id="resign-button" type="button">Сдаться</button></div>
         <div class="status-card game-notice"><span class="shine-border" aria-hidden="true"></span><span class="status-dot"></span><p class="game-status" id="status" role="status" aria-live="polite"></p></div>
