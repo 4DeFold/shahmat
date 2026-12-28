@@ -19,7 +19,9 @@
 .corr-secondary { background: none; color: inherit; }
 button:disabled { opacity: .45; cursor: not-allowed; }
 .corr-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.corr-rail { display: grid; gap: 14px; align-content: start; min-height: 0; height: 100%; overflow-y: auto; }
+.corr-rail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; min-height: 0; min-width: 0; height: 100%; overflow-y: auto; box-sizing: border-box; }
+.corr-shell > *, .corr-main > * { min-width: 0; }
+.corr-row button { flex: none; }
 .corr-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .corr-item { width: 100%; text-align: left; display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line, #333); border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .corr-item.is-selected { border-color: var(--accent, #2f7d4f); }

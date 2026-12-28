@@ -264,6 +264,8 @@ $('corr-new').addEventListener('submit', async event => {
 });
 
 $('corr-refresh').addEventListener('click', () => void refresh());
+// Before a game is chosen, show the starting position so the board is never blank.
+renderBoard({ fen: START_FEN, moves: [], color: 'w' });
 // Refresh regularly so a received move, a timeout or a draw offer appears without reload.
 state.timer = setInterval(() => { if (!document.hidden) void refresh(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
