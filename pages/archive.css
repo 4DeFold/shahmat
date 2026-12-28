@@ -62,3 +62,13 @@
   #archive-app #archive-history .history-controls { margin:4px 0; }
   #archive-app #archive-analysis { margin-top:6px; }
 }
+
+/* Vite may emit shared game styles after this stylesheet in production. Keep
+   replay geometry authoritative regardless of the emitted stylesheet order. */
+#archive-app .archive-detail { width:min(100%, 680px, 86.666667cqh); }
+#archive-app .archive-detail .player-row { padding:0; }
+#archive-app .archive-detail .board-frame { width:100%; }
+@media (max-width:700px) {
+  #archive-app .archive-detail { display:grid; grid-template-columns:minmax(0,1fr); width:min(100%, 500px, 86.666667cqh); }
+  #archive-app .archive-detail .player-row, #archive-app .archive-detail .board-frame { grid-column:1; }
+}
